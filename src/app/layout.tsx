@@ -41,9 +41,9 @@ export const metadata: Metadata = {
     images: [
       {
         url: siteConfig.ogImage,
-        width: 1200,
-        height: 630,
-        alt: "INNOIR Streetwear Collection",
+        width: 3000,
+        height: 3000,
+        alt: "INNOIR logo",
       },
     ],
   },
@@ -73,7 +73,7 @@ const jsonLd = {
   "@context": "https://schema.org",
   "@type": "LocalBusiness",
   "name": siteConfig.legalName,
-  "image": absoluteUrl("/photo/owner.jpg"),
+  "image": absoluteUrl(siteConfig.ogImage),
   "description": siteConfig.shortDescription,
   "address": {
     "@type": "PostalAddress",

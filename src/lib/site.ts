@@ -32,10 +32,10 @@ export const siteConfig = {
     },
     whatsapp: {
       label: "WhatsApp",
-      url: "https://wa.me/84328244990",
+      url: "https://wa.me/8485229345",
     },
   },
-  ogImage: "/og-image.jpg",
+  ogImage: "/photo/logo.png",
   grandOpeningImage: "/photo/grandopening.jpg",
 } as const;
 
