@@ -89,6 +89,20 @@ const jsonLd = {
   "url": siteConfig.url,
   "telephone": siteConfig.phone,
   "priceRange": "$$",
+  "founder": [
+    {
+      "@type": "Person",
+      "name": "Phu Nguyen"
+    },
+    {
+      "@type": "Person",
+      "name": "Luc Doan"
+    },
+    {
+      "@type": "Person",
+      "name": "Tai Nguyen"
+    }
+  ],
   "openingHoursSpecification": [
     {
       "@type": "OpeningHoursSpecification",
