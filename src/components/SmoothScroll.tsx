@@ -19,7 +19,11 @@ function ScrollHandler() {
 
     useEffect(() => {
         if (lenis) {
-            lenis.scrollTo(0, { immediate: true });
+            // Keep links such as /#location working when they come from another page.
+            const target = window.location.hash && document.getElementById(window.location.hash.slice(1));
+            // Lenis still holds the previous page height here and would stop short of the target.
+            lenis.resize();
+            lenis.scrollTo(target || 0, { immediate: true });
         }
     }, [pathname, lenis]);
 

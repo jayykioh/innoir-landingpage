@@ -18,7 +18,7 @@ export default function IdentityOutro() {
                 </h2>
 
                 <div className="flex flex-wrap justify-center gap-8">
-                    <Link href="/#works" className="group flex items-center gap-2 px-6 py-3 border border-white/20 rounded-full hover:bg-white hover:text-black transition-all">
+                    <Link href="/#shop" className="group flex items-center gap-2 px-6 py-3 border border-white/20 rounded-full hover:bg-white hover:text-black transition-all">
                         <span className="font-mono text-xs tracking-widest uppercase">View Collection</span>
                         <ArrowUpRight size={14} className="group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
                     </Link>

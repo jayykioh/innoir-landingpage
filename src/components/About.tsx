@@ -1,21 +1,9 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import ScrollReveal from "./ScrollReveal";
 import TextType from "./TextType";
 
 export default function About() {
-    const containerRef = useRef(null);
-
-    useLayoutEffect(() => {
-        gsap.registerPlugin(ScrollTrigger);
-
-        // Animation can be added here
-
-    }, []);
-
     return (
         <section className="relative w-full border-grid-b border-grid-t" id="about">
             <div className="grid grid-cols-1 md:grid-cols-2 min-h-[60vh]">

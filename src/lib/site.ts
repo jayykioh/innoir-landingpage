@@ -47,6 +47,7 @@ export const socialProfileUrls = [
 
 export const routes = {
   home: "/",
+  shop: "/shop",
   community: "/community",
   identity: "/identity",
   invitationCreate: "/invitation/create",

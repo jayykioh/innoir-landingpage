@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { motion, useScroll, useTransform } from "framer-motion";
+import { motion, useScroll, useTransform, type MotionValue } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 
 const COMMUNITY_PICS = [
@@ -76,7 +76,7 @@ export default function CommunityGrid() {
     );
 }
 
-function Column({ images, y, className = "" }: { images: typeof COMMUNITY_PICS, y?: any, className?: string }) {
+function Column({ images, y, className = "" }: { images: typeof COMMUNITY_PICS, y?: MotionValue<number>, className?: string }) {
     // Only apply parallax on desktop
     const [isDesktop, setIsDesktop] = useState(false);
 

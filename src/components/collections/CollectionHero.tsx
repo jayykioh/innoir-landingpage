@@ -24,16 +24,16 @@ export default function CollectionHero({ collection, productCount }: CollectionH
 
             <div className="relative z-10 mx-auto flex min-h-[calc(60dvh-8rem)] md:min-h-[calc(75dvh-12rem)] max-w-[1800px] flex-col justify-between">
                 <Link
-                    href="/#works"
-                    className="w-fit font-mono text-xs uppercase tracking-[0.28em] text-white/50 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                    href="/shop"
+                    className="flex min-h-11 w-fit items-center text-sm text-white/70 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
                 >
-                    Back to collections
+                    Tất cả sản phẩm
                 </Link>
 
                 <div className="grid gap-6 lg:gap-10 lg:grid-cols-[1.25fr_0.75fr] lg:items-end">
                     <div>
                         <p className="mb-5 font-mono text-xs uppercase tracking-[0.45em] text-white/50">
-                            {collection.season} / {String(productCount).padStart(2, "0")} pieces
+                            {collection.season} / {productCount} sản phẩm
                         </p>
                         <h1 className="max-w-4xl break-words text-[clamp(2.5rem,8vw,5.5rem)] font-black uppercase leading-[0.9] tracking-tighter text-white">
                             {collection.title}
@@ -41,8 +41,7 @@ export default function CollectionHero({ collection, productCount }: CollectionH
                     </div>
 
                     <div className="border border-white/15 bg-black/45 p-5 backdrop-blur-sm md:p-7">
-                        <p className="font-mono text-xs uppercase tracking-[0.32em] text-white/45">Collection brief</p>
-                        <p className="mt-5 text-base leading-7 text-white/82 md:text-lg">{collection.intro}</p>
+                        <p className="text-base leading-7 text-white/82 md:text-lg">{collection.intro}</p>
                         <p className="mt-6 border-t border-white/10 pt-5 font-mono text-xs uppercase leading-6 tracking-[0.24em] text-white/50">
                             {collection.lookbookNote}
                         </p>

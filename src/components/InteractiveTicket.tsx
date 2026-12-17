@@ -33,7 +33,7 @@ export default function InteractiveTicket({
     if (previewMode) return;
 
     document.body.style.overflowY = 'auto';
-    (document.body.style as any).webkitOverflowScrolling = 'touch';
+    document.body.style.setProperty('-webkit-overflow-scrolling', 'touch');
 
     const saved = localStorage.getItem(`rsvp_${guestName}`);
     if (saved === 'confirmed') {
@@ -165,7 +165,7 @@ export default function InteractiveTicket({
         ease: "heavyDrop",
         onComplete: () => {
           if (typeof window !== 'undefined') {
-            (window as any).triggerAudioCue?.('stamp');
+            window.triggerAudioCue?.('stamp');
           }
         }
       }
@@ -211,7 +211,7 @@ export default function InteractiveTicket({
           ? 'h-auto py-4 justify-center overflow-visible' 
           : 'min-h-[100dvh] pt-8 pb-[15vh] sm:justify-center sm:py-20 sm:pb-0 overflow-y-auto'
       }`}
-      style={{ WebkitOverflowScrolling: 'touch' } as any}
+      style={{ WebkitOverflowScrolling: 'touch' }}
     >
       
       {/* ── BACKGROUND VIDEO OVERLAY ── */}

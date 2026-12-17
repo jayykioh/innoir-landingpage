@@ -11,9 +11,9 @@ type CollectionProductBrowserProps = {
 };
 
 const SORT_OPTIONS: { value: ProductSortOption; label: string }[] = [
-    { value: "newest", label: "Newest" },
-    { value: "price-asc", label: "Price Low" },
-    { value: "price-desc", label: "Price High" },
+    { value: "newest", label: "Mới nhất" },
+    { value: "price-asc", label: "Giá thấp đến cao" },
+    { value: "price-desc", label: "Giá cao đến thấp" },
     { value: "name-asc", label: "A-Z" },
 ];
 
@@ -62,22 +62,22 @@ export default function CollectionProductBrowser({ products }: CollectionProduct
             <div className="mx-auto max-w-[1800px]">
                 <div className="grid gap-6 border-y border-white/10 py-5 lg:grid-cols-[1fr_auto_auto] lg:items-end">
                     <div>
-                        <p className="font-mono text-xs uppercase tracking-[0.32em] text-white/40">Product index</p>
-                        <h2 className="mt-3 text-4xl font-black uppercase tracking-tighter md:text-6xl">Available pieces</h2>
+                        <h2 className="sr-only">Danh sách sản phẩm</h2>
+                        <p className="text-base text-white/60" aria-live="polite">{visibleProducts.length} sản phẩm</p>
                     </div>
 
-                    <label className="grid gap-2 font-mono text-[10px] uppercase tracking-[0.24em] text-white/50">
-                        Search
+                    <label className="grid gap-2 text-sm text-white/70">
+                        Tìm kiếm
                         <input
                             value={query}
                             onChange={handleSearchChange}
-                            placeholder="Search tee, graphic..."
+                            placeholder="Tên áo, kiểu áo..."
                             className="min-h-12 w-full border border-white/15 bg-white/[0.03] px-4 font-sans text-base normal-case tracking-normal text-white outline-none transition-colors placeholder:text-white/25 focus:border-white lg:w-80"
                         />
                     </label>
 
-                    <label className="grid gap-2 font-mono text-[10px] uppercase tracking-[0.24em] text-white/50">
-                        Sort
+                    <label className="grid gap-2 text-sm text-white/70">
+                        Sắp xếp
                         <select
                             value={sort}
                             onChange={handleSortChange}
@@ -92,21 +92,16 @@ export default function CollectionProductBrowser({ products }: CollectionProduct
                     </label>
                 </div>
 
-                <div className="mt-6 flex items-center justify-between font-mono text-xs uppercase tracking-[0.24em] text-white/40">
-                    <span>{visibleProducts.length} result(s)</span>
-                    <span>Prices in VND</span>
-                </div>
-
                 {visibleProducts.length > 0 ? (
-                    <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3">
+                    <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
                         {visibleProducts.map((product, index) => (
                             <ProductCard key={product.id} product={product} priority={index < 2} />
                         ))}
                     </div>
                 ) : (
                     <div className="mt-8 border border-white/10 bg-white/[0.02] p-10 text-center">
-                        <p className="font-display text-4xl font-black uppercase tracking-tighter text-white">No pieces found.</p>
-                        <p className="mt-3 text-white/50">Try another keyword or clear the search field.</p>
+                        <p className="text-2xl font-bold text-white">Không tìm thấy sản phẩm</p>
+                        <p className="mt-3 text-white/50">Thử từ khóa khác hoặc xóa ô tìm kiếm.</p>
                     </div>
                 )}
             </div>

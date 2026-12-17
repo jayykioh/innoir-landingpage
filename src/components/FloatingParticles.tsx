@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 
 interface Particle {
@@ -13,26 +12,23 @@ interface Particle {
   opacity: number;
 }
 
+// Pseudo-random but stable, so server and client render the same particles.
+const random = (index: number, salt: number) => {
+  const value = Math.sin(index * 12.9898 + salt * 78.233) * 43758.5453;
+  return Math.round((value - Math.floor(value)) * 1000) / 1000;
+};
+
+const particles: Particle[] = Array.from({ length: 25 }, (_, i) => ({
+  id: i,
+  x: random(i, 1) * 100, // vw
+  y: random(i, 2) * 100 + 100, // start below viewport
+  size: random(i, 3) * 8 + 4, // 4px to 12px
+  duration: random(i, 4) * 10 + 10, // 10s to 20s
+  delay: random(i, 5) * 5,
+  opacity: random(i, 6) * 0.5 + 0.1,
+}));
+
 export default function FloatingParticles({ isVIP = false }: { isVIP?: boolean }) {
-  const [particles, setParticles] = useState<Particle[]>([]);
-
-  useEffect(() => {
-    // Generate static initial particles to avoid hydration mismatch,
-    // or just render them entirely on client.
-    const newParticles = Array.from({ length: 25 }).map((_, i) => ({
-      id: i,
-      x: Math.random() * 100, // vw
-      y: Math.random() * 100 + 100, // start below viewport or distributed
-      size: Math.random() * 8 + 4, // 4px to 12px
-      duration: Math.random() * 10 + 10, // 10s to 20s
-      delay: Math.random() * 5,
-      opacity: Math.random() * 0.5 + 0.1,
-    }));
-    setParticles(newParticles);
-  }, []);
-
-  if (particles.length === 0) return null;
-
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none z-[5]">
       {particles.map((p) => (

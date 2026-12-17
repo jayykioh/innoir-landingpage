@@ -36,7 +36,7 @@ export default function EnvelopeOpening({ onOpened }: { onOpened: () => void }) 
         ease: 'power3.out',
         onComplete: () => {
           if (typeof window !== 'undefined') {
-            (window as any).triggerAudioCue?.('envelope_land');
+            window.triggerAudioCue?.('envelope_land');
           }
         }
       }
@@ -74,7 +74,7 @@ export default function EnvelopeOpening({ onOpened }: { onOpened: () => void }) 
       ease: 'power2.inOut',
       onStart: () => {
         if (typeof window !== 'undefined') {
-          (window as any).triggerAudioCue?.('flap_open');
+          window.triggerAudioCue?.('flap_open');
         }
       }
     }, '+=0.1');
@@ -87,7 +87,7 @@ export default function EnvelopeOpening({ onOpened }: { onOpened: () => void }) 
       ease: 'power2.out',
       onStart: () => {
         if (typeof window !== 'undefined') {
-          (window as any).triggerAudioCue?.('ticket_pull');
+          window.triggerAudioCue?.('ticket_pull');
         }
       },
       onUpdate: () => {
@@ -169,7 +169,7 @@ export default function EnvelopeOpening({ onOpened }: { onOpened: () => void }) 
           onDragStart={() => {
             setIsDragging(true);
             if (typeof window !== 'undefined') {
-              (window as any).triggerAudioCue?.('ticket_pull');
+              window.triggerAudioCue?.('ticket_pull');
             }
           }}
           onDragEnd={() => setIsDragging(false)}

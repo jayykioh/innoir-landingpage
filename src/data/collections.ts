@@ -1,5 +1,11 @@
 export type ProductStatus = "available" | "sold-out" | "coming-soon";
 
+export const PRODUCT_STATUS_LABEL: Record<ProductStatus, string> = {
+    available: "Còn hàng",
+    "sold-out": "Hết hàng",
+    "coming-soon": "Sắp ra mắt",
+};
+
 export type ProductSortOption = "newest" | "price-asc" | "price-desc" | "name-asc";
 
 export type CollectionProduct = {
@@ -34,7 +40,7 @@ export const collections: Collection[] = [
         title: "Apocalypse",
         season: "FW25",
         intro:
-            "Apocalypse is INNOIR's first project, opening the brand's local streetwear language through a monochrome, raw, and direct point of view.",
+            "Apocalypse là dự án đầu tiên của INNOIR, mở đầu ngôn ngữ streetwear local của brand bằng góc nhìn đơn sắc, thô và trực diện.",
         heroImage: "/photo/collections/apocalypse/apocalypse.jpg",
         lookbookNote: "First drop. Limited pieces. Built from Da Nang, made for night movement.",
         productIds: ["apocalypse-tshirt-1", "apocalypse-tshirt-2"],
@@ -54,8 +60,8 @@ export const products: CollectionProduct[] = [
             "/photo/collections/apocalypse/tshirt1_mockup.png",
         ],
         description:
-            "An oversized tee carrying INNOIR's first Apocalypse visual. Built for easy layering with a strong contrast between the graphic and black base.",
-        details: ["Oversized street fit", "Monochrome graphic print", "Cotton blend mock data", "Designed in Da Nang"],
+            "Áo thun đen oversized mang hình in đầu tiên của Apocalypse, chữ xanh lá nổi trên ảnh trắng đen. Dễ phối nhiều lớp.",
+        details: ["Form oversized", "Hình in trắng đen, chữ xanh lá", "Thiết kế tại Đà Nẵng"],
         sizes: ["S", "M", "L", "XL"],
         status: "available",
         tags: ["tee", "black", "graphic", "first-drop"],
@@ -73,8 +79,8 @@ export const products: CollectionProduct[] = [
             "/photo/collections/apocalypse/tshirt2_mockup.png",
         ],
         description:
-            "The second Apocalypse variation keeps the underground tone and pushes the artwork harder for minimal monochrome outfits.",
-        details: ["Relaxed silhouette", "High contrast artwork", "Cotton blend mock data", "Limited first collection"],
+            "Áo thun trắng in logo INNOIR cùng hình xe. Tương phản đen trắng, hợp với những bộ đồ tối giản.",
+        details: ["Form rộng thoải mái", "Hình in đen trên nền trắng", "Số lượng giới hạn, thuộc collection đầu tiên"],
         sizes: ["M", "L", "XL"],
         status: "available",
         tags: ["tee", "graphic", "monochrome", "limited"],

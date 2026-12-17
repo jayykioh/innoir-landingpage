@@ -1,0 +1,21 @@
+{
+    "maxFixRounds": 3,
+    "worktreeDir": ".claude/worktrees",
+    "runsDir": ".orchestrator/runs",
+    "agentTimeoutMinutes": 30,
+    "agents": {
+        "codex": { "model": null },
+        "agy": { "model": null }
+    },
+    "checks": {
+        "typecheck": ["npx", "tsc", "--noEmit", "-p", "."],
+        "lint": ["npx", "eslint", "--max-warnings=0"]
+    },
+    "rules": [
+        "You are a member of a multi-agent team led by Claude. Work only inside the current directory.",
+        "Never run git push, git reset, git checkout, git clean, git stash, git rebase or git commit: the orchestrator commits for you.",
+        "Never delete files you did not create in this task, never install or remove dependencies, never touch .env files.",
+        "Keep changes minimal and consistent with the existing code style (Next.js 16, React 19, TypeScript, Tailwind, three.js).",
+        "Finish with a short summary of what you changed or found, in English."
+    ]
+}

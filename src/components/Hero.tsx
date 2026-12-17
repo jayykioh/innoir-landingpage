@@ -2,9 +2,14 @@
 
 import { useEffect, useRef } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import BlurText from "./BlurText";
+import { getProductsByCollectionSlug } from "@/data/collections";
+import { formatVnd } from "@/lib/format";
+
+const lowestPrice = Math.min(...getProductsByCollectionSlug("apocalypse").map(product => product.priceVnd));
 
 export default function Hero() {
     const containerRef = useRef(null);
@@ -56,7 +61,8 @@ export default function Hero() {
             }, "-=1");
 
         return () => {
-            ScrollTrigger.getAll().forEach(t => t.kill());
+            tl.scrollTrigger?.kill();
+            tl.kill();
             introTl.kill();
         };
     }, []);
@@ -85,13 +91,25 @@ export default function Hero() {
                     src="/photo/banner.JPG"
                     alt="Innoir Founders"
                     fill
+                    sizes="(min-width: 768px) 35vw, 90vw"
                     className="object-cover object-center"
                     priority
                 />
             </div>
 
+            {/* Main action: kept out of the intro timeline so it is usable right away */}
+            <div className="absolute inset-x-6 bottom-10 z-30 md:inset-x-auto md:bottom-20 md:left-20">
+                <p className="mb-4 text-base text-white">Áo thun Apocalypse, từ {formatVnd(lowestPrice)}</p>
+                <Link
+                    href="/collections/apocalypse"
+                    className="flex min-h-12 items-center justify-center bg-white px-8 text-base font-bold text-black md:inline-flex transition-[background-color,transform] duration-200 hover:bg-zinc-300 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                >
+                    Mua Apocalypse
+                </Link>
+            </div>
+
             {/* Layer 3: Floating Text */}
-            <div className="hero-floating-text absolute bottom-10 right-10 z-20 md:bottom-20 md:right-20">
+            <div className="hero-floating-text absolute bottom-20 right-20 z-20 hidden md:block">
                 <BlurText
                     text="Da Nang • Est. 2025"
                     delay={150}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect, createContext } from 'react';
+import { useState, useRef, useEffect, useSyncExternalStore, createContext } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import CinematicIntro from './CinematicIntro';
 import EnvelopeOpening from './EnvelopeOpening';
@@ -15,29 +15,35 @@ export const AudioContext = createContext<{
   triggerAudioCue: (cue: AudioCue) => void;
 } | null>(null);
 
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+
+function subscribeToReducedMotion(onChange: () => void) {
+  const query = window.matchMedia(REDUCED_MOTION);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+
+const subscribeToNothing = () => () => {};
+
 export default function InvitationClient({ guestName, isVIP = false }: { guestName: string, isVIP?: boolean }) {
-  const [currentScene, setCurrentScene] = useState<Scene>('intro');
+  const [chosenScene, setCurrentScene] = useState<Scene | null>(null);
   const [transitionScene, setTransitionScene] = useState<Scene | null>(null);
   const [isOverlayVisible, setIsOverlayVisible] = useState(false);
   const [isAudioMuted, setIsAudioMuted] = useState(true);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  // Load RSVP and check reduced motion on mount
-  useEffect(() => {
-    const isReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setPrefersReducedMotion(isReduced);
-
-    if (isReduced) {
-      setCurrentScene('ticket');
-      return;
-    }
-
-    const saved = localStorage.getItem(`rsvp_${guestName}`);
-    if (saved === 'confirmed') {
-      setCurrentScene('ticket');
-    }
-  }, [guestName]);
+  const prefersReducedMotion = useSyncExternalStore(
+    subscribeToReducedMotion,
+    () => window.matchMedia(REDUCED_MOTION).matches,
+    () => false,
+  );
+  const hasConfirmed = useSyncExternalStore(
+    subscribeToNothing,
+    () => localStorage.getItem(`rsvp_${guestName}`) === 'confirmed',
+    () => false,
+  );
+  // Guests who already confirmed, or prefer less motion, go straight to the ticket.
+  const currentScene = chosenScene ?? (prefersReducedMotion || hasConfirmed ? 'ticket' : 'intro');
 
   // Fallback sound for music loop
   useEffect(() => {
@@ -64,7 +70,7 @@ export default function InvitationClient({ guestName, isVIP = false }: { guestNa
     if (isAudioMuted) return;
 
     try {
-      const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextClass) return;
 
       const ctx = new AudioContextClass();
@@ -149,11 +155,11 @@ export default function InvitationClient({ guestName, isVIP = false }: { guestNa
   // Expose globally so components that are not context-aware can signal cues
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      (window as any).triggerAudioCue = triggerAudioCue;
+      window.triggerAudioCue = triggerAudioCue;
     }
     return () => {
       if (typeof window !== 'undefined') {
-        delete (window as any).triggerAudioCue;
+        delete window.triggerAudioCue;
       }
     };
   }, [isAudioMuted]);

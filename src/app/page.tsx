@@ -1,10 +1,10 @@
-import Link from "next/link";
 import Header from "@/components/Header";
 import Hero from "@/components/Hero";
 import Marquee from "@/components/Marquee";
+import WallLight from "@/components/WallLight";
+import Storefront from "@/components/Storefront";
 import About from "@/components/About";
 import Community from "@/components/Community";
-import Services from "@/components/Services";
 import Location from "@/components/Location";
 import OrderingFAQ from "@/components/OrderingFAQ";
 import Footer from "@/components/Footer";
@@ -15,9 +15,10 @@ export default function Home() {
             <Header />
             <Hero />
             <Marquee />
+            <WallLight />
+            <Storefront />
             <About />
             <Community />
-            <Services />
             <Location />
             <OrderingFAQ />
             <Footer />

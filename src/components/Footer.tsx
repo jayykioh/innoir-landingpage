@@ -2,7 +2,16 @@
 
 import { Facebook, MessageCircle, AtSign, Instagram } from "lucide-react";
 import { motion } from "framer-motion";
-import { siteConfig } from "@/lib/site";
+import Link from "next/link";
+import { routes, siteConfig } from "@/lib/site";
+
+const PAGES = [
+    { href: routes.shop, label: "Shop" },
+    { href: routes.identity, label: "Identity" },
+    { href: routes.community, label: "Community" },
+    { href: "/#location", label: "Location" },
+    { href: "/#faq", label: "FAQ" },
+];
 
 export default function Footer() {
     const text = "INNOIR".split("");
@@ -29,6 +38,14 @@ export default function Footer() {
                         </motion.span>
                     ))}
                 </div>
+
+                <nav aria-label="Chân trang" className="flex flex-wrap justify-center gap-x-8 text-base text-white/70">
+                    {PAGES.map(page => (
+                        <Link key={page.href} href={page.href} className="flex min-h-11 items-center transition-colors hover:text-white">
+                            {page.label}
+                        </Link>
+                    ))}
+                </nav>
 
                 <div className="flex flex-col md:flex-row gap-8 md:gap-16 mt-8">
                     <a
@@ -59,7 +76,7 @@ export default function Footer() {
                     </a>
 
                     <a
-                        href="https://wa.me/8485229345"
+                        href={siteConfig.social.whatsapp.url}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex items-center gap-2 text-xl font-display uppercase hover:text-gray-400 transition-colors"

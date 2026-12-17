@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Header from "@/components/Header";
@@ -8,6 +7,7 @@ import ProductCard from "@/components/collections/ProductCard";
 import ProductDetailGallery from "@/components/collections/ProductDetailGallery";
 import PurchaseActions from "@/components/collections/PurchaseActions";
 import {
+    PRODUCT_STATUS_LABEL,
     getCollectionBySlug,
     getProductBySlugs,
     getProductsByCollectionSlug,
@@ -75,100 +75,43 @@ export default async function ProductPage({ params }: ProductPageProps) {
         .slice(0, 3);
 
     return (
-        <main className="min-h-screen bg-black text-white selection:bg-white selection:text-black">
+        <main className="min-h-screen bg-black pb-20 text-white lg:pb-0 selection:bg-white selection:text-black">
             <Header />
 
-            <section className="border-b border-white/10 px-4 pb-16 pt-28 md:px-6 md:pb-24 md:pt-36">
+            <section className="border-b border-white/10 px-4 pb-16 pt-20 md:px-6 md:pb-24 md:pt-24">
                 <div className="mx-auto max-w-[1800px]">
                     <Link
                         href={`/collections/${collection.slug}`}
-                        className="mb-10 inline-flex w-fit font-mono text-xs uppercase tracking-[0.28em] text-white/50 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                        className="mb-4 inline-flex min-h-11 w-fit items-center text-sm text-white/70 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
                     >
-                        Back to {collection.title}
+                        Quay lại {collection.title}
                     </Link>
 
-                    <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14">
+                    <div className="grid gap-8 lg:grid-cols-2 lg:gap-14">
                         <ProductDetailGallery product={product} />
 
                         <aside className="lg:sticky lg:top-28 lg:self-start">
-                            <div className="relative overflow-hidden border border-white/10 bg-white/[0.025] p-5 md:p-8">
-                                <div className="pointer-events-none absolute right-0 top-0 h-48 w-48 translate-x-1/3 -translate-y-1/3 rounded-full bg-white/10 blur-3xl" />
+                            <p className="text-sm text-white/60">
+                                {collection.title} {collection.season}
+                            </p>
+                            <h1 className="mt-2 text-[clamp(1.75rem,3vw,3rem)] font-black uppercase leading-[0.95] tracking-tighter text-white">
+                                {product.name}
+                            </h1>
+                            <p className="mt-4 flex items-baseline gap-4 text-2xl font-semibold text-white">
+                                {formatVnd(product.priceVnd)}
+                                <span className="text-sm font-normal text-white/60">{PRODUCT_STATUS_LABEL[product.status]}</span>
+                            </p>
 
-                                <div className="relative z-10">
-                                    <p className="font-mono text-xs uppercase tracking-[0.35em] text-white/45">
-                                        {collection.season} / {product.category}
-                                    </p>
-
-                                    <h1 className="mt-5 text-[clamp(3rem,8vw,8rem)] font-black uppercase leading-[0.8] tracking-tighter text-white">
-                                        {product.name}
-                                    </h1>
-
-                                    <div className="mt-8 grid gap-3 border-y border-white/10 py-5 font-mono text-xs uppercase tracking-[0.22em] text-white/55 sm:grid-cols-3">
-                                        <div>
-                                            <p className="text-white/35">Price</p>
-                                            <p className="mt-2 text-white">{formatVnd(product.priceVnd)}</p>
-                                        </div>
-                                        <div>
-                                            <p className="text-white/35">Status</p>
-                                            <p className="mt-2 text-white">{product.status}</p>
-                                        </div>
-                                        <div>
-                                            <p className="text-white/35">Drop</p>
-                                            <p className="mt-2 text-white">{collection.title}</p>
-                                        </div>
-                                    </div>
-
-                                    <p className="mt-8 max-w-2xl text-base leading-8 text-white/75 md:text-lg">{product.description}</p>
-
-                                    <div className="mt-8">
-                                        <p className="font-mono text-xs uppercase tracking-[0.28em] text-white/45">Available sizes</p>
-                                        <div className="mt-3 flex flex-wrap gap-2">
-                                            {product.sizes.map(size => (
-                                                <span
-                                                    key={size}
-                                                    className="flex h-11 min-w-11 items-center justify-center border border-white/15 px-4 font-mono text-xs uppercase tracking-widest text-white"
-                                                >
-                                                    {size}
-                                                </span>
-                                            ))}
-                                        </div>
-                                    </div>
-
-                                    <div className="mt-8">
-                                        <p className="font-mono text-xs uppercase tracking-[0.28em] text-white/45">Details</p>
-                                        <ul className="mt-4 grid gap-3 text-sm leading-6 text-white/65">
-                                            {product.details.map(detail => (
-                                                <li key={detail} className="border-b border-white/10 pb-3">
-                                                    {detail}
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    </div>
-
-                                    <div className="mt-8">
-                                        <PurchaseActions productName={product.name} />
-                                        <p className="mt-4 font-mono text-[10px] uppercase leading-5 tracking-[0.22em] text-white/35">
-                                            Send us the product name and your size. Current checkout is handled through INNOIR social channels.
-                                        </p>
-                                    </div>
-                                </div>
+                            <div className="mt-6">
+                                <PurchaseActions product={product} />
                             </div>
 
-                            <div className="mt-4 grid grid-cols-[88px_1fr] gap-4 border border-white/10 p-3">
-                                <div className="relative aspect-square overflow-hidden bg-zinc-950">
-                                    <Image
-                                        src={collection.heroImage}
-                                        alt={`${collection.title} thumbnail`}
-                                        fill
-                                        sizes="88px"
-                                        className="object-cover grayscale"
-                                    />
-                                </div>
-                                <div className="flex flex-col justify-center">
-                                    <p className="font-mono text-[10px] uppercase tracking-[0.26em] text-white/35">Collection note</p>
-                                    <p className="mt-2 text-sm leading-6 text-white/60">{collection.lookbookNote}</p>
-                                </div>
-                            </div>
+                            <p className="mt-8 max-w-prose border-t border-white/10 pt-6 text-base leading-7 text-white/80">{product.description}</p>
+                            <ul className="mt-4 list-disc space-y-1 pl-5 text-base leading-7 text-white/70">
+                                {product.details.map(detail => (
+                                    <li key={detail}>{detail}</li>
+                                ))}
+                            </ul>
                         </aside>
                     </div>
                 </div>
@@ -181,12 +124,12 @@ export default async function ProductPage({ params }: ProductPageProps) {
                             <h2 className="text-4xl font-black uppercase tracking-tighter md:text-6xl">More from drop</h2>
                             <Link
                                 href={`/collections/${collection.slug}`}
-                                className="hidden font-mono text-xs uppercase tracking-[0.24em] text-white/50 transition-colors hover:text-white md:block"
+                                className="hidden text-sm text-white/70 transition-colors hover:text-white md:block"
                             >
-                                View all
+                                Xem tất cả
                             </Link>
                         </div>
-                        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                        <div className="grid gap-5 grid-cols-2">
                             {relatedProducts.map(item => (
                                 <ProductCard key={item.id} product={item} />
                             ))}

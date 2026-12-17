@@ -1,37 +1,117 @@
-import { ArrowUpRight, MessageCircle } from "lucide-react";
+"use client";
+
+import { useRef, useState, type MouseEvent } from "react";
+import { PRODUCT_STATUS_LABEL, type CollectionProduct } from "@/data/collections";
+import { formatVnd } from "@/lib/format";
 import { siteConfig } from "@/lib/site";
 
-type PurchaseActionsProps = {
-    productName: string;
-};
+const BUTTON =
+    "flex min-h-12 items-center justify-center px-5 text-center text-base font-bold transition-[background-color,color,transform] duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
+const PRIMARY = `${BUTTON} bg-white text-black hover:bg-zinc-300`;
 
-export default function PurchaseActions({ productName }: PurchaseActionsProps) {
-    const message = encodeURIComponent(`Hi INNOIR, I want to buy ${productName}.`);
-    const facebookUrl = `${siteConfig.social.facebook.url}?mibextid=wwXIfr`;
+export default function PurchaseActions({ product }: { product: CollectionProduct }) {
+    const [size, setSize] = useState("");
+    const [needsSize, setNeedsSize] = useState(false);
+    const [copied, setCopied] = useState<boolean | null>(null);
+    const sizesRef = useRef<HTMLFieldSetElement>(null);
+
+    if (product.status !== "available") {
+        return <p className="border border-white/15 p-4 text-base text-white/80">{PRODUCT_STATUS_LABEL[product.status]}</p>;
+    }
+
+    const message = `Chào INNOIR, mình muốn mua ${product.name}, size ${size}.`;
+
+    const handleOrder = (event: MouseEvent) => {
+        sizesRef.current?.scrollIntoView({ block: "center" });
+
+        if (!size) {
+            event.preventDefault();
+            setNeedsSize(true);
+            sizesRef.current?.querySelector("input")?.focus({ preventScroll: true });
+            return;
+        }
+
+        // Social chats cannot be pre-filled: show the message at once, then confirm if the copy worked.
+        setCopied(false);
+        navigator.clipboard?.writeText(message).then(
+            () => setCopied(true),
+            () => {},
+        );
+    };
+
+    const instagram = {
+        href: siteConfig.social.instagram.url,
+        target: "_blank",
+        rel: "noreferrer",
+        onClick: handleOrder,
+    };
 
     return (
-        <div className="grid gap-3 sm:grid-cols-2">
-            <a
-                href={siteConfig.social.instagram.url}
-                target="_blank"
-                rel="noreferrer"
-                className="group inline-flex min-h-12 items-center justify-center gap-3 border border-white bg-white px-5 py-3 font-mono text-xs uppercase tracking-[0.24em] text-black transition-colors duration-300 hover:bg-black hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-                aria-label={`DM Instagram to buy ${productName}`}
-            >
-                DM Instagram
-                <ArrowUpRight size={16} className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
-            </a>
-            <a
-                href={facebookUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="group inline-flex min-h-12 items-center justify-center gap-3 border border-white/20 px-5 py-3 font-mono text-xs uppercase tracking-[0.24em] text-white transition-colors duration-300 hover:border-white hover:bg-white hover:text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-                aria-label={`Message Facebook to buy ${productName}`}
-            >
-                Message Facebook
-                <MessageCircle size={16} aria-hidden="true" />
-            </a>
-            <p className="sr-only">Suggested purchase message: {decodeURIComponent(message)}</p>
+        <div>
+            <fieldset ref={sizesRef} aria-describedby={needsSize ? "size-error" : undefined}>
+                <legend className="text-base text-white">Chọn size</legend>
+                <div className="mt-3 flex flex-wrap gap-2">
+                    {product.sizes.map(option => (
+                        <label
+                            key={option}
+                            className="relative flex h-12 min-w-12 cursor-pointer items-center justify-center border border-white/30 px-4 text-base text-white transition-colors hover:border-white has-checked:border-white has-checked:bg-white has-checked:text-black has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-white"
+                        >
+                            <input
+                                type="radio"
+                                name="size"
+                                value={option}
+                                checked={size === option}
+                                onChange={() => {
+                                    setSize(option);
+                                    setNeedsSize(false);
+                                    setCopied(null);
+                                }}
+                                className="absolute inset-0 cursor-pointer opacity-0"
+                            />
+                            {option}
+                        </label>
+                    ))}
+                </div>
+                {needsSize && (
+                    <p id="size-error" role="alert" className="mt-3 text-base text-red-400">
+                        Bạn chọn size trước nhé.
+                    </p>
+                )}
+            </fieldset>
+
+            <p className="mt-3 text-sm leading-6 text-white/60">Chưa chắc size? Nhắn chiều cao và cân nặng, shop tư vấn cho bạn.</p>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <a {...instagram} className={`${PRIMARY} max-lg:hidden`}>
+                    Đặt qua Instagram
+                </a>
+                <a
+                    {...instagram}
+                    href={siteConfig.social.facebook.url}
+                    className={`${BUTTON} border border-white/30 text-white hover:border-white hover:bg-white hover:text-black max-lg:col-span-full`}
+                >
+                    Đặt qua Facebook
+                </a>
+            </div>
+
+            <div role="status">
+                {copied !== null && (
+                    <p className="mt-4 border border-white/15 p-4 text-base leading-7 text-white/80">
+                        {copied ? "Đã chép tin nhắn đặt hàng, bạn dán vào khung chat là xong:" : "Bạn gửi shop tin nhắn này nhé:"}{" "}
+                        <span className="text-white select-all">{message}</span>
+                    </p>
+                )}
+            </div>
+
+            <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-4 border-t border-white/15 bg-black px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
+                <p className="text-base leading-tight font-semibold text-white">
+                    {formatVnd(product.priceVnd)}
+                    <span className="block text-sm font-normal text-white/70">{size ? `Size ${size}` : "Chưa chọn size"}</span>
+                </p>
+                <a {...instagram} className={PRIMARY}>
+                    Đặt qua Instagram
+                </a>
+            </div>
         </div>
     );
 }
