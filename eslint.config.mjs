@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     ".claude/**",
     ".taste-skill/**",
+    ".ui-layouts/**",
   ]),
 ]);
 

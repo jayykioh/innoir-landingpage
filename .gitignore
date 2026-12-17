@@ -35,3 +35,6 @@ next-env.d.ts
 # taste-skill
 /.claude/skills/design-taste-frontend/
 .taste-skill/
+
+# ui-layouts (local component reference)
+/.ui-layouts/
