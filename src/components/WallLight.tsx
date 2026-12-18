@@ -23,7 +23,6 @@ const HOOK_R = 0.022;
 const WIRE_R = 0.002;
 const WALL_Z = -0.059;
 const SPOT = 13;
-const TURN_IN = 0.22; // radians of inward turn per metre away from the centre
 const SWIPE_PX = 8; // movement before a press becomes a drag
 const BACK_Z = -0.03; // the back photo sits in front of the hanger body once turned round
 
@@ -77,17 +76,78 @@ function shirtGeometry(height: number) {
         // The back panel sits behind the hanger inside the front collar seam.
         const radius = Math.hypot(x / 0.042, drop / 0.045);
         const inside = 1 - THREE.MathUtils.smoothstep(radius, 0.8, 0.95);
-        position.setXYZ(i, x, height / 2 - drop, -0.024 * inside);
+        // On a hanger the flat-lay sleeves fall: outer cloth drops, fading out below the armpits.
+        const outer = Math.max(0, Math.abs(x) - 0.1) / 0.2;
+        const sag = 0.045 * outer * outer * (1 - THREE.MathUtils.smoothstep(drop / height, 0.4, 0.65));
+        position.setXYZ(i, x, height / 2 - drop - sag, -0.024 * inside);
         uv.setXY(i, x / TOP_WIDTH + 0.5, 1 - drop / height);
-        const shade = 1 - inside * 0.48;
+        // Soft occlusion: darker towards the hem and under the arms.
+        const shade = (1 - inside * 0.48) * (1 - 0.2 * (drop / height) ** 1.5);
         colors.setXYZ(i, shade, shade, shade);
     }
     geometry.setAttribute("color", colors);
     return geometry;
 }
 
+// Height map of how a tee folds on a hanger, in the photo's UV space (v = 1 at the collar).
+// Folds run from the hanger tips down to the hem, cloth sags between the tips, and the weave adds grain.
+function foldTexture() {
+    const size = 512;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const context = canvas.getContext("2d")!;
+    const image = context.createImageData(size, size);
+    const sheenCanvas = document.createElement("canvas");
+    sheenCanvas.width = sheenCanvas.height = size;
+    const sheenContext = sheenCanvas.getContext("2d")!;
+    const sheen = sheenContext.createImageData(size, size);
+    // [u0, depth0, u1, depth1, width, strength]; depth = 0 at the collar, 1 at the hem.
+    const folds: number[][] = [];
+    for (const side of [-1, 1]) {
+        folds.push(
+            [0.5 + side * 0.33, 0.16, 0.5 + side * 0.17, 0.95, 0.032, 0.9],
+            [0.5 + side * 0.33, 0.16, 0.5 + side * 0.27, 1.0, 0.026, 0.7],
+            [0.5 + side * 0.3, 0.2, 0.5 + side * 0.07, 0.75, 0.045, 0.45],
+            [0.5 + side * 0.31, 0.44, 0.5 + side * 0.24, 0.62, 0.02, 0.6],
+        );
+    }
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let py = 0; py < size; py++) {
+        const depth = py / size;
+        for (let px = 0; px < size; px++) {
+            const u = px / size;
+            let height = 0;
+            for (const [u0, d0, u1, d1, width, strength] of folds) {
+                if (depth < d0 || depth > d1) continue;
+                const t = (depth - d0) / (d1 - d0);
+                const distance = Math.abs(u - (u0 + (u1 - u0) * t));
+                height += strength * Math.exp(-((distance / width) ** 2)) * (1 - t) ** 0.7 * Math.min(1, t * 8);
+            }
+            // Cloth sagging between the hanger tips, just under the collar.
+            const across = (u - 0.5) / 0.33;
+            if (Math.abs(across) < 1) {
+                for (const [base, dip] of [[0.19, 0.05], [0.25, 0.08]]) {
+                    const line = base + dip * (1 - across * across);
+                    height += 0.4 * Math.exp(-(((depth - line) / 0.026) ** 2)) * (1 - across * across);
+                }
+            }
+            const value = Math.round(255 * Math.min(1, 0.35 + 0.45 * height + 0.012 * random()));
+            const k = (py * size + px) * 4;
+            image.data[k] = image.data[k + 1] = image.data[k + 2] = value;
+            image.data[k + 3] = 255;
+            sheen.data[k] = sheen.data[k + 1] = sheen.data[k + 2] = Math.round(255 * Math.min(1, height));
+            sheen.data[k + 3] = 255;
+        }
+    }
+    context.putImageData(image, 0, 0);
+    sheenContext.putImageData(sheen, 0, 0);
+    // Canvas row 0 is the collar, where v = 1: CanvasTexture's default flipY lines them up.
+    return { bump: new THREE.CanvasTexture(canvas), sheen: new THREE.CanvasTexture(sheenCanvas) };
+}
+
 type Hung = {
-    group: THREE.Group; angle: number; spin: number; twist: number; twistSpin: number; length: number; base: number;
+    group: THREE.Group; base: number;
     /** Turn around the hook, 0 = front, PI = back. */
     flip: number; flipSpin: number; flipTarget: number; hasBack: boolean;
 };
@@ -279,18 +339,24 @@ export default function WallLight() {
             }));
             return images.get(url)!;
         };
-        const photo = (texture: THREE.Texture, twoSided: boolean) => {
+        const folds = foldTexture();
+        keep(folds.bump);
+        keep(folds.sheen);
+        const photo = (texture: THREE.Texture, side: THREE.Side) => {
             texture.colorSpace = THREE.SRGBColorSpace;
-            texture.anisotropy = 4;
+            texture.anisotropy = 8;
             const { width, height } = texture.image as HTMLImageElement;
             const h = TOP_WIDTH * height / width;
             const mesh = new THREE.Mesh(
                 keep(shirtGeometry(h)),
                 // The mockup already contains fabric lighting. Preserve the original seam
                 // and leave headroom for the key light without filmic highlight compression.
+                // Opaque cut-out: a hard alpha edge, no blended halo around the tee.
+                // Folds: the bump shades their valleys, the sheen lifts their ridges so they read on a black tee too.
                 keep(new THREE.MeshLambertMaterial({
                     map: texture, color: "#ababab", vertexColors: true, toneMapped: false,
-                    transparent: true, alphaTest: 0.1, side: twoSided ? THREE.FrontSide : THREE.DoubleSide,
+                    bumpMap: folds.bump, bumpScale: 7, emissiveMap: folds.sheen, emissive: "#1c1c1c",
+                    alphaTest: 0.5, alphaToCoverage: true, side,
                 })),
             );
             mesh.castShadow = true;
@@ -308,19 +374,19 @@ export default function WallLight() {
             scene.add(group);
 
             const item: Hung = {
-                group, angle: 0, spin: 0, twist: 0, twistSpin: 0, length: 0.6 + (i % 3) * 0.05, base: i * SPACING,
+                group, base: i * SPACING,
                 flip: 0, flipSpin: 0, flipTarget: 0, hasBack: false,
             };
             const backImage = findProduct(outfit.topSlug)?.images[1];
 
             load(outfit.topImage).then(top => {
                 if (disposed) return;
-                group.add(photo(top, Boolean(backImage)));
+                group.add(photo(top, backImage ? THREE.FrontSide : THREE.DoubleSide));
                 start();
             }).catch(() => {}); // a missing photo leaves the empty hanger
             if (backImage) load(backImage).then(texture => {
                 if (disposed) return;
-                const back = photo(texture, true);
+                const back = photo(texture, THREE.FrontSide);
                 back.rotation.y = Math.PI;
                 back.position.z = BACK_Z;
                 group.add(back);
@@ -368,7 +434,6 @@ export default function WallLight() {
             let busy = Boolean(drag?.active);
 
             for (let step = 0; step < steps; step++) {
-                const before = velocity;
                 if (drag?.active) {
                     if (now - drag.lastT > 50) velocity *= Math.exp(-25 * dt);
                 } else {
@@ -385,32 +450,19 @@ export default function WallLight() {
                         } else busy = true;
                     }
                 }
-                const acceleration = THREE.MathUtils.clamp((velocity - before) / Math.max(dt, 1e-3), -12, 12);
 
                 for (const item of hung) {
                     const x = wrap(item.base + offset + LOOP / 2, LOOP) - LOOP / 2;
                     item.group.position.x = x;
-                    // Side outfits turn in towards the centre for depth.
-                    const turnIn = THREE.MathUtils.clamp(-x * TURN_IN, -0.25, 0.25);
-                    if (reduced) {
-                        item.flip = item.flipTarget;
-                        item.group.rotation.set(0, turnIn + item.flip, 0);
-                        continue;
+                    if (reduced) item.flip = item.flipTarget;
+                    else {
+                        // Turning round on the hook: critically damped, so it stops without a wobble.
+                        item.flipSpin += (60 * (item.flipTarget - item.flip) - 16 * item.flipSpin) * dt;
+                        item.flip += item.flipSpin * dt;
+                        if (Math.abs(item.flipTarget - item.flip) + Math.abs(item.flipSpin) > 1e-3) busy = true;
+                        else item.flip = item.flipTarget;
                     }
-                    // Pendulum hanging from the hook: the rail accelerates, the outfit lags behind.
-                    const g = 9.8 / item.length;
-                    item.spin += (-g * Math.sin(item.angle) - 4 * item.spin - (0.3 * acceleration / item.length) * Math.cos(item.angle)) * dt;
-                    item.angle = THREE.MathUtils.clamp(item.angle + item.spin * dt, -0.12, 0.12);
-                    // The hook turns a little on the rail when moved, then settles.
-                    item.twistSpin += (-20 * item.twist - 6 * item.twistSpin - velocity * 0.35) * dt;
-                    item.twist = THREE.MathUtils.clamp(item.twist + item.twistSpin * dt, -0.1, 0.1);
-                    // Turning round on the hook: a spring with a little overshoot, like a real hanger.
-                    item.flipSpin += (60 * (item.flipTarget - item.flip) - 12 * item.flipSpin) * dt;
-                    item.flip += item.flipSpin * dt;
-                    if (Math.abs(item.flipTarget - item.flip) + Math.abs(item.flipSpin) > 1e-3) busy = true;
-                    else item.flip = item.flipTarget;
-                    item.group.rotation.set(0, turnIn + item.twist + item.flip, item.angle);
-                    if (Math.abs(item.angle) + Math.abs(item.spin) + Math.abs(item.twist) + Math.abs(item.twistSpin) > 2e-4) busy = true;
+                    item.group.rotation.set(0, item.flip, 0);
                 }
             }
 
