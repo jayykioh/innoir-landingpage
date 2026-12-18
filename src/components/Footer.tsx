@@ -6,12 +6,26 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 import { routes, siteConfig } from "@/lib/site";
 
-const PAGES = [
-    { href: routes.shop, label: "Mua sắm" },
-    { href: routes.identity, label: "Thương hiệu" },
-    { href: routes.community, label: "Cộng đồng" },
-    { href: "/#location", label: "Cửa hàng" },
-    { href: "/#faq", label: "FAQ" },
+const COLUMNS = [
+    {
+        title: "Khám phá",
+        links: [
+            { href: routes.shop, label: "Mua sắm" },
+            { href: "/#shop", label: "Hàng mới" },
+            { href: "/collections/apocalypse", label: "Apocalypse" },
+            { href: routes.identity, label: "Thương hiệu" },
+            { href: routes.community, label: "Cộng đồng" },
+        ],
+    },
+    {
+        title: "Hỗ trợ",
+        links: [
+            { href: "/#faq", label: "Câu hỏi thường gặp" },
+            { href: "/#location", label: "Cửa hàng" },
+            { href: siteConfig.social.whatsapp.url, label: "WhatsApp" },
+            { href: siteConfig.social.instagram.url, label: "Instagram" },
+        ],
+    },
 ];
 
 export default function Footer() {
@@ -41,12 +55,34 @@ export default function Footer() {
                     ))}
                 </div>
 
-                <nav aria-label={t("Chân trang")} className="flex flex-wrap justify-center gap-x-8 text-base text-white/70">
-                    {PAGES.map(page => (
-                        <Link key={page.href} href={page.href} className="flex min-h-11 items-center transition-colors hover:text-white">
-                            {t(page.label)}
-                        </Link>
+                <nav aria-label={t("Chân trang")} className="mt-4 grid w-full max-w-5xl gap-10 text-left sm:grid-cols-3">
+                    {COLUMNS.map(column => (
+                        <div key={column.title}>
+                            <h3 className="mb-3 font-mono text-xs uppercase tracking-widest text-white/50">{t(column.title)}</h3>
+                            <ul>
+                                {column.links.map(link => (
+                                    <li key={link.href}>
+                                        <Link
+                                            href={link.href}
+                                            {...(link.href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                                            className="flex min-h-11 items-center text-base text-white/75 transition-colors hover:text-white"
+                                        >
+                                            {t(link.label)}
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
                     ))}
+                    <div>
+                        <h3 className="mb-3 font-mono text-xs uppercase tracking-widest text-white/50">{t("Cửa hàng")} {siteConfig.address.locality}</h3>
+                        <address className="text-base not-italic leading-relaxed text-white/75">
+                            {siteConfig.address.street}, {siteConfig.address.locality}
+                            <a href={`tel:${siteConfig.phone}`} className="flex min-h-11 items-center transition-colors hover:text-white">
+                                {siteConfig.phone.replace(/^\+84/, "0")}
+                            </a>
+                        </address>
+                    </div>
                 </nav>
 
                 <div className="flex flex-col md:flex-row gap-8 md:gap-16 mt-8">

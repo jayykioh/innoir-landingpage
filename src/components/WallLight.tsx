@@ -64,7 +64,7 @@ function hangerGeometry() {
     return [mergeGeometries([neck, tip, socket]), body];
 }
 
-function shirtGeometry(height: number) {
+function shirtGeometry(height: number, collar = true) {
     const geometry = new THREE.PlaneGeometry(TOP_WIDTH, height, 96, 64);
     const { position, uv } = geometry.attributes;
     const colors = new THREE.BufferAttribute(new Float32Array(position.count * 3), 3);
@@ -75,79 +75,20 @@ function shirtGeometry(height: number) {
         const drop = height * (1 - uv.getY(i)) ** 2;
         // The back panel sits behind the hanger inside the front collar seam.
         const radius = Math.hypot(x / 0.042, drop / 0.045);
-        const inside = 1 - THREE.MathUtils.smoothstep(radius, 0.8, 0.95);
-        // On a hanger the flat-lay sleeves fall: outer cloth drops, fading out below the armpits.
-        const outer = Math.max(0, Math.abs(x) - 0.1) / 0.2;
-        const sag = 0.045 * outer * outer * (1 - THREE.MathUtils.smoothstep(drop / height, 0.4, 0.65));
-        position.setXYZ(i, x, height / 2 - drop - sag, -0.024 * inside);
+        const inside = collar ? 1 - THREE.MathUtils.smoothstep(radius, 0.8, 0.95) : 0;
+        position.setXYZ(i, x, height / 2 - drop, -0.024 * inside);
         uv.setXY(i, x / TOP_WIDTH + 0.5, 1 - drop / height);
-        // Soft occlusion: darker towards the hem and under the arms.
-        const shade = (1 - inside * 0.48) * (1 - 0.2 * (drop / height) ** 1.5);
+        const shade = 1 - inside * 0.48;
         colors.setXYZ(i, shade, shade, shade);
     }
     geometry.setAttribute("color", colors);
     return geometry;
 }
 
-// Height map of how a tee folds on a hanger, in the photo's UV space (v = 1 at the collar).
-// Folds run from the hanger tips down to the hem, cloth sags between the tips, and the weave adds grain.
-function foldTexture() {
-    const size = 512;
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = size;
-    const context = canvas.getContext("2d")!;
-    const image = context.createImageData(size, size);
-    const sheenCanvas = document.createElement("canvas");
-    sheenCanvas.width = sheenCanvas.height = size;
-    const sheenContext = sheenCanvas.getContext("2d")!;
-    const sheen = sheenContext.createImageData(size, size);
-    // [u0, depth0, u1, depth1, width, strength]; depth = 0 at the collar, 1 at the hem.
-    const folds: number[][] = [];
-    for (const side of [-1, 1]) {
-        folds.push(
-            [0.5 + side * 0.33, 0.16, 0.5 + side * 0.17, 0.95, 0.032, 0.9],
-            [0.5 + side * 0.33, 0.16, 0.5 + side * 0.27, 1.0, 0.026, 0.7],
-            [0.5 + side * 0.3, 0.2, 0.5 + side * 0.07, 0.75, 0.045, 0.45],
-            [0.5 + side * 0.31, 0.44, 0.5 + side * 0.24, 0.62, 0.02, 0.6],
-        );
-    }
-    let seed = 7;
-    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let py = 0; py < size; py++) {
-        const depth = py / size;
-        for (let px = 0; px < size; px++) {
-            const u = px / size;
-            let height = 0;
-            for (const [u0, d0, u1, d1, width, strength] of folds) {
-                if (depth < d0 || depth > d1) continue;
-                const t = (depth - d0) / (d1 - d0);
-                const distance = Math.abs(u - (u0 + (u1 - u0) * t));
-                height += strength * Math.exp(-((distance / width) ** 2)) * (1 - t) ** 0.7 * Math.min(1, t * 8);
-            }
-            // Cloth sagging between the hanger tips, just under the collar.
-            const across = (u - 0.5) / 0.33;
-            if (Math.abs(across) < 1) {
-                for (const [base, dip] of [[0.19, 0.05], [0.25, 0.08]]) {
-                    const line = base + dip * (1 - across * across);
-                    height += 0.4 * Math.exp(-(((depth - line) / 0.026) ** 2)) * (1 - across * across);
-                }
-            }
-            const value = Math.round(255 * Math.min(1, 0.35 + 0.45 * height + 0.012 * random()));
-            const k = (py * size + px) * 4;
-            image.data[k] = image.data[k + 1] = image.data[k + 2] = value;
-            image.data[k + 3] = 255;
-            sheen.data[k] = sheen.data[k + 1] = sheen.data[k + 2] = Math.round(255 * Math.min(1, height));
-            sheen.data[k + 3] = 255;
-        }
-    }
-    context.putImageData(image, 0, 0);
-    sheenContext.putImageData(sheen, 0, 0);
-    // Canvas row 0 is the collar, where v = 1: CanvasTexture's default flipY lines them up.
-    return { bump: new THREE.CanvasTexture(canvas), sheen: new THREE.CanvasTexture(sheenCanvas) };
-}
-
 type Hung = {
     group: THREE.Group; base: number;
+    /** Hanger body and photos: flattened mid-turn so the flat tee keeps the hanger hidden. */
+    card: THREE.Group;
     /** Turn around the hook, 0 = front, PI = back. */
     flip: number; flipSpin: number; flipTarget: number; hasBack: boolean;
 };
@@ -264,7 +205,8 @@ export default function WallLight() {
         };
 
         // The transparent wall catches the moving shadows over the CSS stage lights.
-        const wall = new THREE.Mesh(keep(new THREE.PlaneGeometry(8, 4)), keep(new THREE.ShadowMaterial({ opacity: 0.76 })));
+        const wall = new THREE.Mesh(keep(new THREE.PlaneGeometry(8, 4)), keep(new THREE.ShadowMaterial({ opacity: 0.76, depthWrite: false })));
+        // No depth: a tee turning on its hook swings past the wall plane instead of being cut by it.
         wall.position.set(0, -0.6, WALL_Z);
         wall.receiveShadow = true;
         scene.add(wall);
@@ -339,24 +281,19 @@ export default function WallLight() {
             }));
             return images.get(url)!;
         };
-        const folds = foldTexture();
-        keep(folds.bump);
-        keep(folds.sheen);
-        const photo = (texture: THREE.Texture, side: THREE.Side) => {
+        const photo = (texture: THREE.Texture, side: THREE.Side, collar = true) => {
             texture.colorSpace = THREE.SRGBColorSpace;
             texture.anisotropy = 8;
             const { width, height } = texture.image as HTMLImageElement;
             const h = TOP_WIDTH * height / width;
             const mesh = new THREE.Mesh(
-                keep(shirtGeometry(h)),
+                keep(shirtGeometry(h, collar)),
                 // The mockup already contains fabric lighting. Preserve the original seam
                 // and leave headroom for the key light without filmic highlight compression.
-                // Opaque cut-out: a hard alpha edge, no blended halo around the tee.
-                // Folds: the bump shades their valleys, the sheen lifts their ridges so they read on a black tee too.
+                // Edges are decontaminated in the image files, so soft alpha blends without a halo.
                 keep(new THREE.MeshLambertMaterial({
-                    map: texture, color: "#ababab", vertexColors: true, toneMapped: false,
-                    bumpMap: folds.bump, bumpScale: 7, emissiveMap: folds.sheen, emissive: "#1c1c1c",
-                    alphaTest: 0.5, alphaToCoverage: true, side,
+                    map: texture, color: "#bdbdbd", vertexColors: true, toneMapped: false,
+                    transparent: true, alphaTest: 0.02, side,
                 })),
             );
             mesh.castShadow = true;
@@ -370,26 +307,28 @@ export default function WallLight() {
             const neck = new THREE.Mesh(neckGeometry, steel);
             const body = new THREE.Mesh(bodyGeometry, matteBlack);
             neck.castShadow = body.castShadow = true;
-            group.add(neck, body);
+            const card = new THREE.Group();
+            card.add(body);
+            group.add(neck, card);
             scene.add(group);
 
             const item: Hung = {
-                group, base: i * SPACING,
+                group, card, base: i * SPACING,
                 flip: 0, flipSpin: 0, flipTarget: 0, hasBack: false,
             };
             const backImage = findProduct(outfit.topSlug)?.images[1];
 
             load(outfit.topImage).then(top => {
                 if (disposed) return;
-                group.add(photo(top, backImage ? THREE.FrontSide : THREE.DoubleSide));
+                card.add(photo(top, backImage ? THREE.FrontSide : THREE.DoubleSide));
                 start();
             }).catch(() => {}); // a missing photo leaves the empty hanger
             if (backImage) load(backImage).then(texture => {
                 if (disposed) return;
-                const back = photo(texture, THREE.FrontSide);
+                const back = photo(texture, THREE.FrontSide, false); // seen from behind: no collar opening
                 back.rotation.y = Math.PI;
                 back.position.z = BACK_Z;
-                group.add(back);
+                card.add(back);
                 item.hasBack = true;
                 start();
             }).catch(() => {}); // no back photo: the tee simply does not turn
@@ -463,6 +402,8 @@ export default function WallLight() {
                         else item.flip = item.flipTarget;
                     }
                     item.group.rotation.set(0, item.flip, 0);
+                    item.card.scale.z = 1 - 0.95 * Math.abs(Math.sin(item.flip));
+                    item.card.position.z = -0.008 * (1 - item.card.scale.z); // squash about the hook socket
                 }
             }
 
@@ -554,7 +495,7 @@ export default function WallLight() {
                 pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
                 raycaster.setFromCamera(pointer, camera);
                 const hit = raycaster.intersectObjects(hung.map(item => item.group), true)[0];
-                const item = hit && hung.find(entry => entry.group === hit.object.parent);
+                const item = hit && hung.find(entry => entry.group === hit.object.parent || entry.card === hit.object.parent);
                 if (item?.hasBack) {
                     item.flipTarget = item.flipTarget ? 0 : Math.PI;
                     start();

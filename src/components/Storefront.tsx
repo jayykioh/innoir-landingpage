@@ -5,6 +5,8 @@ import { T } from "@/components/Market";
 import ProductCard from "@/components/collections/ProductCard";
 import { products } from "@/data/collections";
 
+const PAGE = 10;
+
 const TABS = [
     { label: "Tất cả", tag: null },
     { label: "Áo trắng", tag: "white" },
@@ -13,6 +15,7 @@ const TABS = [
 
 export default function Storefront() {
     const [tab, setTab] = useState<(typeof TABS)[number]["tag"]>(null);
+    const [shown, setShown] = useState(PAGE);
     const visible = tab ? products.filter(product => product.tags.includes(tab)) : products;
 
     return (
@@ -28,7 +31,7 @@ export default function Storefront() {
                                 key={label}
                                 type="button"
                                 aria-pressed={tab === tag}
-                                onClick={() => setTab(tag)}
+                                onClick={() => { setTab(tag); setShown(PAGE); }}
                                 className={`min-h-11 cursor-pointer text-lg transition-colors md:text-2xl ${tab === tag ? "text-white" : "text-white/45 hover:text-white/80"}`}
                             >
                                 <T text={label} />
@@ -37,8 +40,19 @@ export default function Storefront() {
                     </div>
                 </div>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-6 lg:grid-cols-5">
-                    {visible.map(product => <ProductCard key={product.id} product={product} />)}
+                    {visible.slice(0, shown).map(product => <ProductCard key={product.id} product={product} />)}
                 </div>
+                {visible.length > shown && (
+                    <div className="mt-12 flex justify-center">
+                        <button
+                            type="button"
+                            onClick={() => setShown(shown + PAGE)}
+                            className="min-h-12 cursor-pointer border border-white/40 px-10 font-mono text-sm tracking-widest uppercase transition-colors hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                        >
+                            <T text="Xem thêm sản phẩm" />
+                        </button>
+                    </div>
+                )}
             </div>
         </section>
     );
