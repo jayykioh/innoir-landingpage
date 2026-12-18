@@ -13,7 +13,7 @@ import {
     getProductsByCollectionSlug,
     products,
 } from "@/data/collections";
-import { formatVnd } from "@/lib/format";
+import { Price, T } from "@/components/Market";
 import { siteConfig } from "@/lib/site";
 
 type ProductPageProps = {
@@ -84,7 +84,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
                         href={`/collections/${collection.slug}`}
                         className="mb-4 inline-flex min-h-11 w-fit items-center text-sm text-white/70 transition-colors hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
                     >
-                        Quay lại {collection.title}
+                        <T text="Quay lại" /> {collection.title}
                     </Link>
 
                     <div className="grid gap-8 lg:grid-cols-2 lg:gap-14">
@@ -98,18 +98,18 @@ export default async function ProductPage({ params }: ProductPageProps) {
                                 {product.name}
                             </h1>
                             <p className="mt-4 flex items-baseline gap-4 text-2xl font-semibold text-white">
-                                {formatVnd(product.priceVnd)}
-                                <span className="text-sm font-normal text-white/60">{PRODUCT_STATUS_LABEL[product.status]}</span>
+                                <Price value={product.priceVnd} />
+                                <span className="text-sm font-normal text-white/60"><T text={PRODUCT_STATUS_LABEL[product.status]} /></span>
                             </p>
 
                             <div className="mt-6">
                                 <PurchaseActions product={product} />
                             </div>
 
-                            <p className="mt-8 max-w-prose border-t border-white/10 pt-6 text-base leading-7 text-white/80">{product.description}</p>
+                            <p className="mt-8 max-w-prose border-t border-white/10 pt-6 text-base leading-7 text-white/80"><T text={product.description} /></p>
                             <ul className="mt-4 list-disc space-y-1 pl-5 text-base leading-7 text-white/70">
                                 {product.details.map(detail => (
-                                    <li key={detail}>{detail}</li>
+                                    <li key={detail}><T text={detail} /></li>
                                 ))}
                             </ul>
                         </aside>
@@ -121,12 +121,12 @@ export default async function ProductPage({ params }: ProductPageProps) {
                 <section className="border-b border-white/10 px-4 py-16 md:px-6 md:py-24">
                     <div className="mx-auto max-w-[1800px]">
                         <div className="mb-8 flex items-end justify-between gap-6">
-                            <h2 className="text-4xl font-black uppercase tracking-tighter md:text-6xl">More from drop</h2>
+                            <h2 className="text-4xl font-black uppercase tracking-tighter md:text-6xl"><T text="Cùng bộ sưu tập" /></h2>
                             <Link
                                 href={`/collections/${collection.slug}`}
                                 className="hidden text-sm text-white/70 transition-colors hover:text-white md:block"
                             >
-                                Xem tất cả
+                                <T text="Xem tất cả" />
                             </Link>
                         </div>
                         <div className="grid gap-5 grid-cols-2">

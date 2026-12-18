@@ -42,7 +42,7 @@ export const collections: Collection[] = [
         intro:
             "Apocalypse là dự án đầu tiên của INNOIR, mở đầu ngôn ngữ streetwear local của brand bằng góc nhìn đơn sắc, thô và trực diện.",
         heroImage: "/photo/collections/apocalypse/apocalypse.jpg",
-        lookbookNote: "First drop. Limited pieces. Built from Da Nang, made for night movement.",
+        lookbookNote: "Đợt ra mắt đầu tiên. Số lượng giới hạn. Từ Đà Nẵng, cho những đêm xuống phố.",
         productIds: ["apocalypse-tshirt-1", "apocalypse-tshirt-2"],
     },
 ];
@@ -104,11 +104,12 @@ export function searchAndSortProducts(
     productList: CollectionProduct[],
     query: string,
     sort: ProductSortOption,
+    translate: (text: string) => string = text => text,
 ): CollectionProduct[] {
     const normalizedQuery = query.trim().toLowerCase();
     const filteredProducts = normalizedQuery
         ? productList.filter(product => {
-              const searchableText = [product.name, product.category, product.description, ...product.tags]
+              const searchableText = [product.name, product.category, translate(product.description), ...product.tags]
                   .join(" ")
                   .toLowerCase();
 

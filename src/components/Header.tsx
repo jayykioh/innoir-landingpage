@@ -1,22 +1,24 @@
 "use client";
 
+import RegionPicker from "./RegionPicker";
+import { T, useMarket } from "./Market";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Instagram, Menu, X } from "lucide-react";
 import { useState, useEffect, useSyncExternalStore } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useScroll } from "framer-motion";
 import { routes, siteConfig } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 const LEFT_LINKS = [
-    { href: routes.shop, label: "SHOP" },
-    { href: routes.identity, label: "IDENTITY" },
+    { href: routes.shop, label: "Mua sắm" },
+    { href: routes.identity, label: "Thương hiệu" },
 ];
 
 const RIGHT_LINKS = [
-    { href: "/#community", label: "COMMUNITY" },
-    { href: "/#location", label: "STORE" },
-    { href: "/#contact", label: "CONTACT" },
+    { href: "/#community", label: "Cộng đồng" },
+    { href: "/#location", label: "Cửa hàng" },
+    { href: "/#contact", label: "Liên hệ" },
 ];
 
 const HEADER_HEIGHT = 72;
@@ -32,13 +34,15 @@ function subscribeToScroll(onChange: () => void) {
 
 function NavLink({ href, label }: { href: string; label: string }) {
     return (
-        <Link href={href} className="py-2 text-sm font-medium tracking-wide transition-opacity hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
-            {label}
+        <Link href={href} className="whitespace-nowrap py-2 text-xs uppercase 2xl:text-sm font-medium tracking-wide transition-opacity hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+            <T text={label} />
         </Link>
     );
 }
 
 export default function Header() {
+    const { t } = useMarket();
+    const { scrollYProgress } = useScroll();
     // Only the home page has a full-screen hero.
     const isHome = usePathname() === routes.home;
     const isPastHero = useSyncExternalStore(
@@ -64,20 +68,24 @@ export default function Header() {
             <header
                 className={cn(
                     "fixed top-0 left-0 z-50 w-full border-b px-4 py-4 text-white transition-[background-color,border-color] duration-300 md:px-6 md:py-5",
-                    // A blend mode would cancel the dark background out, so it only applies over the hero.
-                    isPastHero ? "border-white/10 bg-background/80 backdrop-blur-md" : "border-transparent mix-blend-difference",
+                    isPastHero || isMenuOpen ? "border-white/10 bg-background/80 backdrop-blur-md" : "border-transparent bg-black/45 backdrop-blur-sm",
                 )}
             >
+                <motion.div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 -bottom-px h-0.5 origin-left bg-white"
+                    style={{ scaleX: scrollYProgress }}
+                />
                 <div className="grid grid-cols-[1fr_auto_1fr] items-center">
-                    <nav aria-label="Menu chính" className="hidden items-center gap-6 md:flex lg:gap-8">
+                    <nav aria-label={t("Menu chính")} className="hidden items-center gap-6 lg:flex">
                         {LEFT_LINKS.map(link => <NavLink key={link.href} {...link} />)}
                     </nav>
 
                     <button
                         type="button"
-                        className="-m-2.5 justify-self-start p-2.5 md:hidden focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                        className="-m-2.5 justify-self-start p-2.5 lg:hidden focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
                         onClick={toggleMenu}
-                        aria-label={isMenuOpen ? "Đóng menu" : "Mở menu"}
+                        aria-label={t(isMenuOpen ? "Đóng menu" : "Mở menu")}
                         aria-expanded={isMenuOpen}
                     >
                         {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
@@ -94,19 +102,12 @@ export default function Header() {
                         INNOIR
                     </Link>
 
-                    <nav aria-label="Menu phụ" className="hidden items-center justify-end gap-6 md:flex lg:gap-8">
-                        {RIGHT_LINKS.map(link => <NavLink key={link.href} {...link} />)}
-                    </nav>
-
-                    <a
-                        href={siteConfig.social.instagram.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label="Instagram INNOIR"
-                        className="-m-2.5 justify-self-end p-2.5 md:hidden focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-                    >
-                        <Instagram size={22} aria-hidden="true" />
-                    </a>
+                    <div className="flex items-center justify-end gap-3 xl:gap-5 2xl:gap-8">
+                        <nav aria-label={t("Menu phụ")} className="hidden items-center justify-end gap-3 lg:flex xl:gap-5">
+                            {RIGHT_LINKS.map(link => <NavLink key={link.href} {...link} />)}
+                        </nav>
+                        <RegionPicker />
+                    </div>
                 </div>
             </header>
 
@@ -118,7 +119,7 @@ export default function Header() {
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         transition={{ duration: 0.3 }}
-                        className="fixed inset-0 z-40 bg-black text-white flex flex-col items-center justify-center pointer-events-auto md:hidden"
+                        className="fixed inset-0 z-40 bg-black text-white flex flex-col items-center justify-center pointer-events-auto lg:hidden"
                     >
                         <nav className="flex flex-col items-center gap-8">
                             {[...LEFT_LINKS, ...RIGHT_LINKS].map((link, i) => (
@@ -130,10 +131,10 @@ export default function Header() {
                                 >
                                     <Link
                                         href={link.href}
-                                        className="text-4xl font-display font-bold uppercase tracking-tighter"
+                                        className="text-2xl sm:text-4xl font-display font-bold uppercase tracking-tighter"
                                         onClick={toggleMenu}
                                     >
-                                        {link.label}
+                                        {t(link.label)}
                                     </Link>
                                 </motion.div>
                             ))}
@@ -145,6 +146,9 @@ export default function Header() {
                             transition={{ delay: 0.6 }}
                             className="absolute bottom-10 text-xs font-mono text-gray-400 uppercase tracking-widest"
                         >
+                            <a href={siteConfig.social.instagram.url} target="_blank" rel="noopener noreferrer" aria-label="Instagram INNOIR" className="mb-4 flex justify-center">
+                                <Instagram size={22} />
+                            </a>
                             Da Nang • Est. 2025
                         </motion.div>
                     </motion.div>

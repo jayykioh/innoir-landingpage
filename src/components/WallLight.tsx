@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { products } from "@/data/collections";
 import { outfits } from "@/data/outfits";
-import { formatVnd } from "@/lib/format";
+import { Price, useMarket } from "@/components/Market";
+import "./WallLight.css";
 
 // World units are metres. The rail axis is the origin; outfits hang below it.
 const SPACING = 0.8; // between two hangers
@@ -15,13 +18,12 @@ const SPACING = 0.8; // between two hangers
 const HANGERS = outfits.length * Math.ceil(6 / outfits.length);
 const LOOP = SPACING * HANGERS;
 const TOP_WIDTH = 0.6; // the tee's real width sets the photo's scale
-const COLLAR_DROP = 0.085; // rail axis to the top of the collar
-const RAIL_R = 0.014;
-const HOOK_R = 0.027;
-const WALL_Z = -0.09;
-const SPOT = 18; // steady spotlight intensity
-const HALO = 0.07; // steady glow on the wall behind the centre tee
-const HALO_Y = -0.3; // height of that glow
+const COLLAR_DROP = 0.078; // rail axis to the top of the collar
+const RAIL_R = 0.008;
+const HOOK_R = 0.022;
+const WIRE_R = 0.002;
+const WALL_Z = -0.059;
+const SPOT = 13;
 const TURN_IN = 0.22; // radians of inward turn per metre away from the centre
 const SWIPE_PX = 8; // movement before a press becomes a drag
 
@@ -29,71 +31,153 @@ const wrap = (value: number, size: number) => ((value % size) + size) % size;
 const indexAt = (offset: number) => wrap(Math.round(-offset / SPACING), outfits.length);
 const findProduct = (slug: string | null) => products.find(product => product.slug === slug);
 
-type Box = { left: number; right: number; top: number; bottom: number }; // 0..1 of the image, top = 0
-
-// Opaque area of a cut-out. skipHook drops the top rows narrower than a tenth of the image: a hanger drawn into the photo.
-function opaqueBox(image: HTMLImageElement, skipHook: boolean): Box {
-    const size = 256;
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = size;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-    ctx.drawImage(image, 0, 0, size, size);
-    const alpha = ctx.getImageData(0, 0, size, size).data;
-    const box = { left: size, right: 0, top: -1, bottom: 0 };
-    for (let y = 0; y < size; y++) {
-        let first = -1;
-        let last = -1;
-        for (let x = 0; x < size; x++)
-            if (alpha[(y * size + x) * 4 + 3] > 128) {
-                if (first < 0) first = x;
-                last = x;
-            }
-        if (first < 0 || (box.top < 0 && skipHook && last - first < size / 10)) continue;
-        if (box.top < 0) box.top = y + 1; // one row of margin under the cut
-        box.left = Math.min(box.left, first);
-        box.right = Math.max(box.right, last + 1);
-        box.bottom = y + 1;
-    }
-    return { left: box.left / size, right: box.right / size, top: Math.max(box.top, 0) / size, bottom: box.bottom / size };
-}
-
-// Wire hanger: the hook wraps the rail, turned at an angle like a real one so its curl reads from the front.
-// The shoulders sit behind the top.
+// Rest the inside of the hook on the rail. The open end curves behind it.
 function hangerGeometry() {
     const hook: THREE.Vector3[] = [];
-    const turn = THREE.MathUtils.degToRad(35);
-    for (let a = -150; a <= 90; a += 10) {
+    const turn = THREE.MathUtils.degToRad(46);
+    const centreY = RAIL_R + WIRE_R - HOOK_R;
+    for (let a = -125; a <= 120; a += 5) {
         const r = THREE.MathUtils.degToRad(a);
         const across = HOOK_R * Math.sin(r);
-        hook.push(new THREE.Vector3(across * Math.sin(turn), HOOK_R * Math.cos(r), across * Math.cos(turn)));
+        hook.push(new THREE.Vector3(across * Math.sin(turn), centreY + HOOK_R * Math.cos(r), across * Math.cos(turn)));
     }
-    hook.push(new THREE.Vector3(0.006, -0.032, 0.016), new THREE.Vector3(0, -0.062, 0.004), new THREE.Vector3(0, -0.092, -0.004));
-    const neck = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hook), 48, 0.0034, 8);
+    hook.push(new THREE.Vector3(0.003, -0.035, 0.002), new THREE.Vector3(0, -0.045, -0.008), new THREE.Vector3(0, -0.066, -0.008));
+    const neck = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hook), 56, WIRE_R, 12);
+    const tip = new THREE.SphereGeometry(WIRE_R, 12, 8).translate(...hook[0].toArray());
+    const socket = new THREE.CylinderGeometry(0.004, 0.005, 0.008, 20).translate(0, -0.059, -0.008);
 
-    const body = new THREE.CurvePath<THREE.Vector3>();
-    const corners = [[0, -0.092], [0.205, -0.138], [0.21, -0.155], [-0.21, -0.155], [-0.205, -0.138], [0, -0.092]];
-    for (let i = 1; i < corners.length; i++)
-        body.add(new THREE.LineCurve3(new THREE.Vector3(corners[i - 1][0], corners[i - 1][1], -0.004), new THREE.Vector3(corners[i][0], corners[i][1], -0.004)));
-    return [neck, new THREE.TubeGeometry(body, 32, 0.0028, 6)];
+    // Keep the front bevel behind the photographed collar.
+    const shape = new THREE.Shape();
+    shape.moveTo(0, -0.064);
+    shape.bezierCurveTo(0.016, -0.064, 0.03, -0.078, 0.055, -0.088);
+    shape.lineTo(0.194, -0.147);
+    shape.quadraticCurveTo(0.215, -0.158, 0.198, -0.168);
+    shape.lineTo(0.055, -0.098);
+    shape.bezierCurveTo(0.03, -0.088, 0.016, -0.074, 0, -0.074);
+    shape.bezierCurveTo(-0.016, -0.074, -0.03, -0.088, -0.055, -0.098);
+    shape.lineTo(-0.198, -0.168);
+    shape.quadraticCurveTo(-0.215, -0.158, -0.194, -0.147);
+    shape.lineTo(-0.055, -0.088);
+    shape.bezierCurveTo(-0.03, -0.078, -0.016, -0.064, 0, -0.064);
+    const body = new THREE.ExtrudeGeometry(shape, {
+        depth: 0.01, bevelSize: 0.002, bevelThickness: 0.002, bevelSegments: 3,
+    }).translate(0, 0, -0.013);
+    return [mergeGeometries([neck, tip, socket]), body];
+}
+
+function shirtGeometry(height: number) {
+    const geometry = new THREE.PlaneGeometry(TOP_WIDTH, height, 96, 64);
+    const { position, uv } = geometry.attributes;
+    const colors = new THREE.BufferAttribute(new Float32Array(position.count * 3), 3);
+    for (let i = 0; i < position.count; i++) {
+        // Concentrate vertices at the neckline without stretching the photo.
+        const u = uv.getX(i) * 2 - 1;
+        const x = TOP_WIDTH / 2 * (0.22 * u + 0.78 * u ** 3);
+        const drop = height * (1 - uv.getY(i)) ** 2;
+        // The back panel sits behind the hanger inside the front collar seam.
+        const radius = Math.hypot(x / 0.042, drop / 0.045);
+        const inside = 1 - THREE.MathUtils.smoothstep(radius, 0.8, 0.95);
+        position.setXYZ(i, x, height / 2 - drop, -0.024 * inside);
+        uv.setXY(i, x / TOP_WIDTH + 0.5, 1 - drop / height);
+        const shade = 1 - inside * 0.48;
+        colors.setXYZ(i, shade, shade, shade);
+    }
+    geometry.setAttribute("color", colors);
+    return geometry;
 }
 
 type Hung = { group: THREE.Group; angle: number; spin: number; twist: number; twistSpin: number; length: number; base: number };
 
+function RackSign() {
+    const signRef = useRef<HTMLSpanElement>(null);
+
+    useEffect(() => {
+        const sign = signRef.current!;
+        const letters = sign.querySelector("span")!;
+        const sparks = sign.querySelectorAll("i");
+        const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+        let visible = false;
+        let timer = 0;
+
+        function shortCircuit() {
+            letters.animate([
+                { opacity: 1, offset: 0 },
+                { opacity: 0.12, offset: 0.08 },
+                { opacity: 0.85, offset: 0.21 },
+                { opacity: 0.06, offset: 0.35 },
+                { opacity: 0.1, offset: 0.6 },
+                { opacity: 1, offset: 0.72 },
+                { opacity: 0.76, offset: 0.8 },
+                { opacity: 1, offset: 1 },
+            ], 480);
+
+            // One faulty contact per burst. Streaks follow the velocity of each falling spark.
+            const origin = [6, 24, 45, 64, 79, 94][Math.floor(Math.random() * 6)];
+            sparks.forEach(spark => {
+                spark.style.left = origin + "%";
+                const vx = (Math.random() - 0.5) * 6;
+                const vy = Math.random() * 2.4 - 1.8;
+                const life = 0.46 + Math.random() * 0.36;
+                const frames = Array.from({ length: 13 }, (_, i) => {
+                    const t = life * i / 12;
+                    const y = vy * t + 7 * t * t;
+                    const angle = Math.atan2(vy + 14 * t, vx);
+                    return {
+                        transform: `translate(${vx * t}em, ${y}em) rotate(${angle}rad) scaleX(${0.4 + t})`,
+                        opacity: Math.min(1, (12 - i) / 6),
+                    };
+                });
+                spark.animate(frames, { delay: 140 + Math.random() * 95, duration: life * 1000 });
+            });
+        }
+
+        function sync() {
+            window.clearTimeout(timer);
+            if (visible && !document.hidden && !motion.matches) {
+                timer = window.setTimeout(() => {
+                    shortCircuit();
+                    sync();
+                }, 5000 + Math.random() * 1000);
+            } else {
+                sign.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
+            }
+        }
+        const observer = new IntersectionObserver(([entry]) => {
+            visible = entry.isIntersecting;
+            sync();
+        });
+        observer.observe(sign);
+        motion.addEventListener("change", sync);
+        document.addEventListener("visibilitychange", sync);
+        return () => {
+            observer.disconnect();
+            window.clearTimeout(timer);
+            motion.removeEventListener("change", sync);
+            document.removeEventListener("visibilitychange", sync);
+        };
+    }, []);
+
+    return (
+        <span ref={signRef} className="rack-wordmark font-display font-black tracking-tighter" aria-hidden="true">
+            <span>INNOIR</span>
+            {Array.from({ length: 12 }, (_, i) => <i key={i} />)}
+        </span>
+    );
+}
+
 export default function WallLight() {
     const [index, setIndex] = useState(0);
     const [lit, setLit] = useState(false);
-    const rootRef = useRef<HTMLElement>(null);
     const stageRef = useRef<HTMLDivElement>(null);
     const stepRef = useRef<(direction: 1 | -1) => void>(() => {});
 
     useEffect(() => {
-        const root = rootRef.current;
         const stage = stageRef.current;
-        if (!root || !stage) return;
+        if (!stage) return;
 
         const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+        renderer.setPixelRatio(THREE.MathUtils.clamp(window.devicePixelRatio, 1.5, 2));
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFShadowMap;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -115,38 +199,20 @@ export default function WallLight() {
             return item;
         };
 
-        // Matte black wall: only the spotlight's pool and the shadows show on it. A soft glow painted on the wall
-        // (emissive, so it never lights the tees) sits behind the centre tee and lifts a black tee off the black wall.
-        const halo = document.createElement("canvas");
-        halo.width = 512; // 64 px per metre over the 8 x 4 m wall
-        halo.height = 256;
-        const haloCtx = halo.getContext("2d")!;
-        const [hx, hy] = [256, 128 - (HALO_Y + 0.6) * 64];
-        const glow = haloCtx.createRadialGradient(hx, hy, 0, hx, hy, 46);
-        glow.addColorStop(0, "rgba(255,244,230,1)");
-        glow.addColorStop(0.45, "rgba(255,244,230,0.45)");
-        glow.addColorStop(1, "rgba(255,244,230,0)");
-        haloCtx.fillStyle = "#000";
-        haloCtx.fillRect(0, 0, 512, 256);
-        haloCtx.setTransform(1, 0, 0, 1.25, 0, -hy * 0.25); // a little taller than wide
-        haloCtx.fillStyle = glow;
-        haloCtx.fillRect(0, 0, 512, 256 / 1.25 + hy);
-        const haloMap = keep(new THREE.CanvasTexture(halo));
-        haloMap.colorSpace = THREE.SRGBColorSpace;
-        const wallMaterial = keep(new THREE.MeshStandardMaterial({ color: "#1c1c1c", roughness: 1, emissive: "#ffffff", emissiveMap: haloMap, emissiveIntensity: 0 }));
-        const wall = new THREE.Mesh(keep(new THREE.PlaneGeometry(8, 4)), wallMaterial);
+        // The transparent wall catches the moving shadows over the CSS stage lights.
+        const wall = new THREE.Mesh(keep(new THREE.PlaneGeometry(8, 4)), keep(new THREE.ShadowMaterial({ opacity: 0.76 })));
         wall.position.set(0, -0.6, WALL_Z);
         wall.receiveShadow = true;
         scene.add(wall);
 
-        // Rail, with brackets into the wall every 1.2 m
-        const metal = keep(new THREE.MeshStandardMaterial({ color: "#c9c9c9", metalness: 1, roughness: 0.28 }));
+        // Offset the brackets so a resting hook never overlaps a mount.
+        const metal = keep(new THREE.MeshStandardMaterial({ color: "#484848", metalness: 0.82, roughness: 0.38 }));
         const rail = new THREE.Mesh(keep(new THREE.CylinderGeometry(RAIL_R, RAIL_R, 8, 24)), metal);
         rail.rotation.z = Math.PI / 2;
-        rail.castShadow = true;
+        rail.receiveShadow = true;
         scene.add(rail);
         const bracketGeometry = keep(new THREE.CylinderGeometry(0.006, 0.006, -WALL_Z, 12));
-        for (let x = -3.6; x <= 3.6; x += 1.2) {
+        for (let x = -3.6; x <= 3.6; x += 2 * SPACING) {
             const bracket = new THREE.Mesh(bracketGeometry, metal);
             bracket.rotation.x = Math.PI / 2;
             bracket.position.set(x, 0, WALL_Z / 2);
@@ -154,56 +220,15 @@ export default function WallLight() {
             scene.add(bracket);
         }
 
-        // Wall lamp above the rail
-        const lamp = new THREE.Mesh(keep(new THREE.BoxGeometry(0.22, 0.035, 0.06)), keep(new THREE.MeshStandardMaterial({ color: "#111", roughness: 0.6 })));
-        lamp.position.set(0, 0.32, WALL_Z + 0.03);
-        const lensMaterial = keep(new THREE.MeshBasicMaterial());
-        lensMaterial.color.setScalar(0.2);
-        const lens = new THREE.Mesh(keep(new THREE.PlaneGeometry(0.2, 0.05)), lensMaterial);
-        lens.rotation.x = Math.PI / 2;
-        lens.position.set(0, 0.302, WALL_Z + 0.03);
-        scene.add(lamp, lens);
-
-        // Light beam: an open cone of faint additive haze from the lamp, strongest near the lamp and along its axis.
-        const beamMaterial = keep(
-            new THREE.ShaderMaterial({
-                uniforms: { uLevel: { value: 0 } },
-                transparent: true,
-                depthWrite: false,
-                blending: THREE.AdditiveBlending,
-                side: THREE.DoubleSide,
-                vertexShader: `
-                    varying float vHeight;
-                    varying float vFacing;
-                    void main() {
-                        vHeight = uv.y;
-                        vec4 view = modelViewMatrix * vec4(position, 1.0);
-                        vFacing = abs(dot(normalize(normalMatrix * normal), normalize(-view.xyz)));
-                        gl_Position = projectionMatrix * view;
-                    }`,
-                fragmentShader: `
-                    uniform float uLevel;
-                    varying float vHeight;
-                    varying float vFacing;
-                    void main() {
-                        float alpha = uLevel * 0.05 * pow(vHeight, 1.6) * pow(vFacing, 2.5);
-                        gl_FragColor = vec4(vec3(1.0, 0.96, 0.9) * alpha, alpha);
-                    }`,
-            }),
-        );
-        const beam = new THREE.Mesh(keep(new THREE.ConeGeometry(0.62, 1.15, 48, 1, true)), beamMaterial);
-        beam.position.set(0, 0.3 - 1.15 / 2, 0.06);
-        scene.add(beam);
-
-        const spot = new THREE.SpotLight("#fff4e6", 0, 3.5, 0.55, 0.65, 1.4);
-        spot.position.set(0, 0.95, 0.75);
+        const spot = new THREE.SpotLight("#ffffff", 0, 3.5, 0.64, 0.65, 1.4);
+        spot.position.set(-0.06, 0.74, 1.08);
         spot.target.position.set(0, -0.3, WALL_Z);
         spot.castShadow = true;
         spot.shadow.mapSize.set(1024, 1024);
         spot.shadow.bias = -0.0004;
         spot.shadow.normalBias = 0.01;
-        spot.shadow.radius = 6; // soft edges: a spot through haze, not a cut-out
-        scene.add(spot, spot.target, new THREE.AmbientLight("#ffffff", 0.06));
+        spot.shadow.radius = 2;
+        scene.add(spot, spot.target, new THREE.AmbientLight("#ffffff", 0.48));
 
         // Rack motion: offset slides every hanger along the rail.
         let offset = 0;
@@ -212,17 +237,34 @@ export default function WallLight() {
         let drag: { id: number; x: number; y: number; start: number; active: boolean; lastT: number } | null = null;
         let disposed = false;
         let committed = indexAt(offset);
+        let changeElapsed = -1;
+        let changeFrom = 1;
         let lightStart = -1;
-        let bloomStart = -1;
-        let dimFrom = 0;
-        let bloomFrom = 0;
-        let initial = true;
         let inView = false;
+        let visibleEnough = false;
+        let flickerTimer = 0;
+        let flickerStart = -1;
+
+        function resetFlicker() {
+            window.clearTimeout(flickerTimer);
+            flickerTimer = 0;
+            flickerStart = -1;
+        }
+
+        function onVisibilityChange() {
+            changeElapsed = -1;
+            resetFlicker();
+            if (inView && !document.hidden) start();
+        }
         let frame = 0;
         let last = performance.now();
 
         // Outfits: photo cut-outs on planes, hung under a real hanger.
         const [neckGeometry, bodyGeometry] = hangerGeometry().map(keep);
+        const steel = keep(new THREE.MeshStandardMaterial({
+            color: "#909296", metalness: 0.95, roughness: 0.24, envMap: environment, envMapIntensity: 0.6,
+        }));
+        const matteBlack = keep(new THREE.MeshStandardMaterial({ color: "#111111", roughness: 0.76 }));
         const loader = new THREE.TextureLoader();
         const images = new Map<string, Promise<THREE.Texture>>();
         const load = (url: string) => {
@@ -233,38 +275,37 @@ export default function WallLight() {
             }));
             return images.get(url)!;
         };
-        const photo = (source: THREE.Texture, box: Box, scale: number, collarTop: number, z: number) => {
-            const texture = keep(source.clone());
+        const photo = (texture: THREE.Texture) => {
             texture.colorSpace = THREE.SRGBColorSpace;
             texture.anisotropy = 4;
-            texture.repeat.set(box.right - box.left, box.bottom - box.top);
-            texture.offset.set(box.left, 1 - box.bottom);
-            const width = (box.right - box.left) * scale;
-            const height = (box.bottom - box.top) * scale;
+            const { width, height } = texture.image as HTMLImageElement;
+            const h = TOP_WIDTH * height / width;
             const mesh = new THREE.Mesh(
-                keep(new THREE.PlaneGeometry(width, height)),
-                keep(new THREE.MeshLambertMaterial({ map: texture, transparent: true, alphaTest: 0.02, side: THREE.DoubleSide })),
+                keep(shirtGeometry(h)),
+                // The mockup already contains fabric lighting. Preserve the original seam
+                // and leave headroom for the key light without filmic highlight compression.
+                keep(new THREE.MeshLambertMaterial({
+                    map: texture, color: "#ababab", vertexColors: true, toneMapped: false,
+                    transparent: true, alphaTest: 0.1, side: THREE.DoubleSide,
+                })),
             );
-            // Shadows follow the garment's outline, not the plane.
-            mesh.customDepthMaterial = keep(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: texture, alphaTest: 0.5 }));
             mesh.castShadow = true;
-            mesh.position.set(((box.left + box.right) / 2 - 0.5) * scale, -COLLAR_DROP - ((box.top + box.bottom) / 2 - collarTop) * scale, z);
+            mesh.position.y = -COLLAR_DROP - h / 2;
             return mesh;
         };
 
         const hung: Hung[] = Array.from({ length: HANGERS }, (_, i) => {
             const outfit = outfits[i % outfits.length];
             const group = new THREE.Group();
-            const neck = new THREE.Mesh(neckGeometry, metal);
-            const body = new THREE.Mesh(bodyGeometry, metal);
+            const neck = new THREE.Mesh(neckGeometry, steel);
+            const body = new THREE.Mesh(bodyGeometry, matteBlack);
             neck.castShadow = body.castShadow = true;
             group.add(neck, body);
             scene.add(group);
 
             load(outfit.topImage).then(top => {
                 if (disposed) return;
-                const topBox = opaqueBox(top.image as HTMLImageElement, true);
-                group.add(photo(top, topBox, TOP_WIDTH / (topBox.right - topBox.left), topBox.top, 0));
+                group.add(photo(top));
                 start();
             }).catch(() => {}); // a missing photo leaves the empty hanger
 
@@ -276,35 +317,25 @@ export default function WallLight() {
             if (!w || !h) return;
             renderer.setSize(w, h, false);
             camera.aspect = w / h;
-            // Fill the frame with the centre tee: lamp to hem in height, a slice of each neighbour across.
             const fit = 1 / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-            camera.position.set(0, 0.12, Math.max(1.0 * fit, (0.95 * fit) / camera.aspect));
-            camera.lookAt(0, -0.2, 0);
+            camera.position.set(0, -0.155, fit * Math.max(0.96, 0.76 / camera.aspect));
+            camera.lookAt(0, -0.155, 0);
             camera.updateProjectionMatrix();
         };
         const metresPerPixel = () => (2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect) / stage.clientWidth;
 
-        const goTo = (next: number) => {
-            target = next;
-            const nextIndex = indexAt(next);
-            if (nextIndex !== committed) {
-                committed = nextIndex;
-                initial = false;
-                if (motion.matches) {
-                    setIndex(committed);
-                    setLit(true);
-                } else {
-                    dimFrom = spot.intensity / SPOT;
-                    lightStart = performance.now();
-                    bloomStart = -1;
-                    setLit(false);
-                }
-            }
+        // Start with the input, not the spring's arrival. Repeated steps continue
+        // from the current brightness without jumping back to full light.
+        const beginChange = () => {
+            resetFlicker();
+            changeFrom = spot.intensity / SPOT;
+            changeElapsed = motion.matches ? -1 : 0;
             start();
         };
         stepRef.current = direction => {
             if (lightStart < 0) return;
-            goTo(Math.round(target / SPACING) * SPACING - direction * SPACING);
+            target = Math.round(target / SPACING) * SPACING - direction * SPACING;
+            beginChange();
         };
 
         const tick = (now: number) => {
@@ -356,40 +387,47 @@ export default function WallLight() {
                 }
             }
 
-            if (lightStart >= 0) {
-                const elapsedMs = now - lightStart;
-                const near = elapsedMs >= 200 && Math.abs(target - offset) <= 0.04;
-                const ready = !drag?.active && (elapsedMs >= 450 || near);
-                if (bloomStart < 0 && (initial || reduced || ready)) {
-                    bloomStart = now;
-                    bloomFrom = initial ? 0 : 0.2;
-                    setIndex(committed);
-                    setLit(true);
-                }
-
-                let level = 1;
-                if (reduced) {
-                    bloomStart = now - 540;
-                } else if (bloomStart < 0) {
-                    level = THREE.MathUtils.lerp(dimFrom, 0.2, THREE.MathUtils.smoothstep(elapsedMs, 0, 140));
-                    busy = true;
-                } else {
-                    const t = now - bloomStart;
-                    const rise = initial ? 120 : 90;
-                    const settle = initial ? 420 : 380;
-                    const peak = initial ? 1.25 : 1.3;
-                    if (t < rise) {
-                        level = THREE.MathUtils.lerp(peak, bloomFrom, (1 - t / rise) ** 3);
-                    } else if (t < rise + settle) {
-                        level = 1 + (peak - 1) * (1 - (t - rise) / settle) ** 3;
-                    }
-                    if (t < rise + settle) busy = true;
-                }
-                spot.intensity = SPOT * level;
-                lensMaterial.color.setScalar(0.2 + 0.8 * Math.min(level, 1.15));
-                wallMaterial.emissiveIntensity = HALO * level;
-                beamMaterial.uniforms.uLevel.value = level;
+            const current = indexAt(offset);
+            if (current !== committed) {
+                committed = current;
+                setIndex(current);
             }
+
+            const settled = !drag?.active && Math.abs(offset - target) < 0.005 && Math.abs(velocity) < 0.025;
+            if (!settled || changeElapsed >= 0 || reduced || !visibleEnough || document.hidden) {
+                resetFlicker();
+            } else if (!flickerTimer && flickerStart < 0) {
+                flickerTimer = window.setTimeout(() => {
+                    flickerTimer = 0;
+                    flickerStart = performance.now();
+                    start();
+                }, 6000 + Math.random() * 5000);
+            }
+
+            let level = lightStart < 0 ? 0 : reduced ? 1 : THREE.MathUtils.smoothstep(now - lightStart, 0, 280);
+            if (lightStart >= 0 && level < 1) busy = true;
+            if (changeElapsed >= 0) {
+                changeElapsed += elapsed * 1000;
+                const t = changeElapsed;
+                if (t < 100) {
+                    level = 0.2 + (changeFrom - 0.2) * (1 - t / 100) ** 2;
+                } else if (t < 380) {
+                    level = THREE.MathUtils.lerp(0.2, 1.18, THREE.MathUtils.smoothstep(t, 100, 380));
+                } else {
+                    level = 1.18 - 0.18 * THREE.MathUtils.smoothstep(t, 380, 680);
+                }
+                if (t >= 680) changeElapsed = -1;
+                busy = true;
+            } else if (flickerStart >= 0) {
+                const t = now - flickerStart;
+                const dip = (centre: number, width: number) =>
+                    1 - THREE.MathUtils.smoothstep(Math.abs(t - centre), 0, width);
+                level = 1 - 0.42 * dip(95, 95) - 0.22 * dip(335, 105);
+                if (t >= 440) flickerStart = -1;
+                busy = true;
+            }
+            spot.intensity = SPOT * level;
+            stage.style.setProperty("--stage-level", String(level));
             renderer.render(scene, camera);
             // Render only while something moves: a still rack costs nothing.
             frame = busy && inView ? requestAnimationFrame(tick) : 0;
@@ -418,7 +456,7 @@ export default function WallLight() {
                 drag.start = offset;
                 drag.x = event.clientX;
                 stage.setPointerCapture(event.pointerId);
-                start();
+                beginChange();
                 return;
             }
             const next = drag.start + (event.clientX - drag.x) * metresPerPixel();
@@ -436,7 +474,8 @@ export default function WallLight() {
             if (event.timeStamp - lastT > 80) velocity = 0;
             const current = Math.round(offset / SPACING);
             const projected = Math.round((offset + velocity * 0.18) / SPACING);
-            goTo(THREE.MathUtils.clamp(projected, current - 2, current + 2) * SPACING);
+            target = THREE.MathUtils.clamp(projected, current - 2, current + 2) * SPACING;
+            start();
         };
         const onKeyDown = (event: KeyboardEvent) => {
             if (!inView || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -448,12 +487,16 @@ export default function WallLight() {
         const observer = new IntersectionObserver(
             ([entry]) => {
                 inView = entry.isIntersecting;
-                if (inView && entry.intersectionRatio >= 0.35 && lightStart < 0) {
+                if (!inView) changeElapsed = -1;
+                visibleEnough = entry.intersectionRatio >= 0.6;
+                if (!visibleEnough) resetFlicker();
+                if (inView && lightStart < 0) {
                     lightStart = performance.now();
+                    setLit(true);
                 }
                 if (inView) start();
             },
-            { threshold: [0, 0.35] },
+            { threshold: [0, 0.6] },
         );
         const sizeObserver = new ResizeObserver(() => {
             resize();
@@ -461,7 +504,9 @@ export default function WallLight() {
         });
 
         resize();
-        observer.observe(root);
+        observer.observe(stage);
+        document.addEventListener("visibilitychange", onVisibilityChange);
+        motion.addEventListener("change", onVisibilityChange);
         sizeObserver.observe(stage);
         stage.addEventListener("pointerdown", onPointerDown);
         stage.addEventListener("pointermove", onPointerMove);
@@ -472,6 +517,9 @@ export default function WallLight() {
         return () => {
             cancelAnimationFrame(frame);
             disposed = true;
+            resetFlicker();
+            document.removeEventListener("visibilitychange", onVisibilityChange);
+            motion.removeEventListener("change", onVisibilityChange);
             observer.disconnect();
             sizeObserver.disconnect();
             stage.removeEventListener("pointerdown", onPointerDown);
@@ -486,38 +534,33 @@ export default function WallLight() {
         };
     }, []);
 
-    const pieces = [
-        { product: findProduct(outfits[index].topSlug), action: "Xem áo" },
-    ].flatMap(({ product, action }) => (product ? [{ product, action }] : []));
+    const { t } = useMarket();
+    const product = findProduct(outfits[index].topSlug);
 
     return (
         <section
-            ref={rootRef}
             id="outfits"
-            aria-label="Rack áo"
-            className="border-grid-b grid min-h-[100dvh] grid-rows-[65dvh_auto] bg-background lg:h-[100dvh] lg:grid-cols-[64fr_36fr] lg:grid-rows-1"
+            aria-label={t("Rack áo")}
+            className="border-grid-t border-grid-b grid min-h-[100dvh] grid-rows-[max(23rem,64dvh)_auto] bg-background lg:grid-cols-[64fr_36fr] lg:grid-rows-1"
         >
-            <div ref={stageRef} className="relative cursor-grab touch-pan-y overflow-hidden bg-background select-none active:cursor-grabbing">
-                {/* The wall only exists inside the light; its edge melts into the page */}
-                <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,transparent_40%,rgba(5,5,5,0.6)_78%,#050505_100%)]"
-                />
+            <div ref={stageRef} className="rack-stage relative cursor-grab touch-pan-y overflow-hidden bg-background select-none active:cursor-grabbing">
+                <div className="rack-lights" aria-hidden="true" />
+                <RackSign />
             </div>
 
-            <div className="flex flex-col justify-between gap-4 px-4 py-4 md:px-6 lg:border-l lg:border-white/10 lg:px-10 lg:pt-32 lg:pb-16">
+            <div className="flex min-w-0 flex-col justify-between gap-4 px-4 py-4 md:px-6 lg:border-l lg:border-white/10 lg:px-[2.6vw] lg:pt-28 lg:pb-12">
                 <div className="flex items-center justify-between gap-4">
                     <p className="font-mono text-sm tracking-widest text-white/70" aria-live="polite">
                         {String(index + 1).padStart(2, "0")} / {String(outfits.length).padStart(2, "0")}
                     </p>
-                    <p className="font-mono text-xs text-white/60">Kéo để đổi áo</p>
+                    <p className="font-mono text-xs text-white/60">{t("Kéo để đổi áo")}</p>
                     <div className="flex gap-2">
                         {([-1, 1] as const).map(direction => (
                             <button
                                 key={direction}
                                 type="button"
                                 onClick={() => stepRef.current(direction)}
-                                aria-label={direction < 0 ? "Áo trước" : "Áo tiếp theo"}
+                                aria-label={t(direction < 0 ? "Áo trước" : "Áo tiếp theo")}
                                 className="flex h-11 w-11 cursor-pointer items-center justify-center border border-white/20 text-white transition-colors hover:border-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
                             >
                                 {direction < 0 ? <ArrowLeft size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
@@ -526,22 +569,36 @@ export default function WallLight() {
                     </div>
                 </div>
 
-                <div className={`grid gap-4 transition-opacity duration-200 motion-reduce:transition-none lg:gap-8 ${lit ? "opacity-100" : "opacity-0"}`}>
-                    {pieces.map(({ product, action }) => (
-                        <div key={product.id} className="grid gap-3 lg:gap-5">
-                            <div className="flex items-end justify-between gap-4 lg:block">
-                                <h2 className="text-balance text-xl leading-none text-white md:text-3xl lg:text-4xl xl:text-5xl">{product.name}</h2>
-                                <p className="shrink-0 font-mono text-sm text-white/80 lg:mt-5 lg:text-base">{formatVnd(product.priceVnd)}</p>
+                {product && (
+                    <div className={`flex flex-1 flex-col justify-evenly gap-4 text-white transition-opacity duration-200 motion-reduce:transition-none lg:gap-6 ${lit ? "opacity-100" : "opacity-0"}`}>
+                        <div className="flex items-center gap-4 lg:flex-1 lg:flex-col lg:items-stretch lg:justify-evenly lg:gap-6">
+                            <div className="relative size-24 shrink-0 overflow-hidden border border-white/15 sm:size-32 lg:aspect-[1.6] lg:h-auto lg:w-full lg:max-w-[48dvh] lg:self-center">
+                                <Image
+                                    src={product.images[0]}
+                                    alt=""
+                                    fill
+                                    sizes="(min-width: 1024px) 64vw, 320px"
+                                    className="scale-[2.5] object-cover lg:scale-[2]"
+                                />
                             </div>
-                            <Link
-                                href={`/collections/${product.collectionSlug}/${product.slug}`}
-                                className="flex min-h-12 items-center justify-center bg-white px-6 font-mono text-sm tracking-widest text-black uppercase transition-[background-color,transform] duration-200 hover:bg-zinc-300 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-                            >
-                                {action}
-                            </Link>
+                            <div className="grid min-w-0 gap-2 lg:gap-5">
+                                <h2 className="text-balance text-xl leading-none sm:text-3xl lg:text-[3.1vw]">{product.name}</h2>
+                                <p className="font-mono text-sm lg:text-lg"><Price value={product.priceVnd} /></p>
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/75 lg:justify-between lg:border-t lg:border-white/20 lg:pt-4 lg:text-sm">
+                                    <span>{t(product.details[0])}</span>
+                                    <span className="font-mono tracking-wider"><span className="sr-only">{t("Kích cỡ")} </span>{product.sizes.join(" / ")}</span>
+                                </div>
+                            </div>
                         </div>
-                    ))}
-                </div>
+                        <Link
+                            href={`/collections/${product.collectionSlug}/${product.slug}`}
+                            className="group flex min-h-12 items-center justify-center gap-3 bg-white px-5 font-mono text-sm tracking-widest text-black uppercase transition-colors hover:bg-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white lg:min-h-14 lg:justify-between"
+                        >
+                            {t("Xem áo")}
+                            <ArrowUpRight size={19} aria-hidden="true" className="motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5" />
+                        </Link>
+                    </div>
+                )}
             </div>
         </section>
     );

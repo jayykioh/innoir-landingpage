@@ -1,15 +1,61 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import { ChevronDown } from "lucide-react";
+import { T } from "./Market";
+import { useReducedMotion } from "framer-motion";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import BlurText from "./BlurText";
-import { getProductsByCollectionSlug } from "@/data/collections";
-import { formatVnd } from "@/lib/format";
 
-const lowestPrice = Math.min(...getProductsByCollectionSlug("apocalypse").map(product => product.priceVnd));
+const portraits = [
+    [3394, "Apocalypse INNOIR Worldwide"],
+    [3504, "INNOIR — Hoodie / 01"],
+    [3133, "INNOIR — Á Đù / 01"],
+    [3155, "INNOIR — Beanie"],
+    [3476, "INNOIR — Á Đù / 02"],
+    [3525, "INNOIR — Hoodie / 02"],
+] as const;
+
+function StudioPhotos() {
+    const reduced = useReducedMotion();
+    const [index, setIndex] = useState(0);
+    const loaded = useRef(new Set<number>());
+
+    useEffect(() => {
+        if (reduced) return;
+        const timer = window.setInterval(() => {
+            for (let step = 1; step < portraits.length; step++) {
+                const next = (index + step) % portraits.length;
+                if (loaded.current.has(next)) {
+                    setIndex(next);
+                    break;
+                }
+            }
+        }, 3000);
+        return () => window.clearInterval(timer);
+    }, [index, reduced]);
+
+    return (
+        <div className="absolute inset-0 overflow-hidden bg-background">
+            {portraits.map(([id, alt], i) => (
+                <Image
+                    key={id}
+                    src={`/photo/studio/DSCF${id}.webp`}
+                    alt={alt}
+                    aria-hidden={index !== i}
+                    fill
+                    unoptimized
+                    loading="eager"
+                    fetchPriority={i === 0 ? "high" : "low"}
+                    onLoad={() => loaded.current.add(i)}
+                    className={`object-cover object-[center_24%] motion-safe:transition-opacity motion-safe:duration-700 ${i === index ? "opacity-100" : "opacity-0"}`}
+                />
+            ))}
+        </div>
+    );
+}
 
 export default function Hero() {
     const containerRef = useRef(null);
@@ -57,8 +103,7 @@ export default function Hero() {
                 opacity: 1,
                 y: 0,
                 duration: 1,
-                stagger: 0.2
-            }, "-=1");
+            }, "<");
 
         return () => {
             tl.scrollTrigger?.kill();
@@ -70,59 +115,41 @@ export default function Hero() {
     return (
         <section
             ref={containerRef}
-            className="relative w-full h-[100dvh] flex items-center justify-center overflow-hidden bg-background pt-20"
+            className="relative w-full h-[100dvh] flex items-center justify-center overflow-hidden bg-background pt-32 pb-8 md:pt-20 md:pb-0"
         >
             {/* Layer 1: Massive Text (Mobile: Top z-20, Desktop: Behind z-0) */}
             <div
                 ref={textRef}
-                className="absolute z-20 md:z-0 w-full text-center pointer-events-none"
+                className="absolute top-20 z-20 md:top-auto md:z-0 w-full text-center pointer-events-none"
             >
-                <h1 className="text-[18vw] md:text-[15vw] leading-[0.9] font-display font-black tracking-tighter text-white mix-blend-difference">
+                <h1 className="text-[min(18vw,9dvh)] md:text-[15vw] leading-[0.9] font-display font-black tracking-tighter text-white mix-blend-difference">
                     INNOIR
                 </h1>
             </div>
 
-            {/* Layer 2: Image (Mobile: Opacity 50%, Desktop: Full) */}
             <div
                 ref={imageRef}
-                className="relative z-0 md:z-10 w-[90vw] md:w-[35vw] aspect-[3/4] grayscale contrast-125 opacity-50 md:opacity-100"
+                className="relative z-10 w-[90vw] md:w-[35vw] aspect-[2/3] max-h-full"
             >
-                <Image
-                    src="/photo/banner.JPG"
-                    alt="Innoir Founders"
-                    fill
-                    sizes="(min-width: 768px) 35vw, 90vw"
-                    className="object-cover object-center"
-                    priority
-                />
+                <StudioPhotos />
             </div>
 
-            {/* Main action: kept out of the intro timeline so it is usable right away */}
-            <div className="absolute inset-x-6 bottom-10 z-30 md:inset-x-auto md:bottom-20 md:left-20">
-                <p className="mb-4 text-base text-white">Áo thun Apocalypse, từ {formatVnd(lowestPrice)}</p>
-                <Link
-                    href="/collections/apocalypse"
-                    className="flex min-h-12 items-center justify-center bg-white px-8 text-base font-bold text-black md:inline-flex transition-[background-color,transform] duration-200 hover:bg-zinc-300 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-                >
-                    Mua Apocalypse
-                </Link>
-            </div>
+            <a
+                href="#outfits"
+                className="hero-scroll absolute left-1/2 z-30 flex size-12 -translate-x-1/2 items-center justify-center text-white"
+            >
+                <span className="sr-only"><T text="Cuộn xuống" /></span>
+                <ChevronDown aria-hidden="true" size={26} strokeWidth={1.5} />
+            </a>
 
-            {/* Layer 3: Floating Text */}
             <div className="hero-floating-text absolute bottom-20 right-20 z-20 hidden md:block">
                 <BlurText
                     text="Da Nang • Est. 2025"
-                    delay={150}
+                    delay={100}
                     animateBy="letters"
                     direction="bottom"
                     className="font-mono text-xs md:text-sm text-white tracking-widest uppercase"
                 />
-            </div>
-
-            <div className="hero-floating-text absolute top-1/2 left-10 z-20 -translate-y-1/2 hidden md:block">
-                <p className="font-mono text-xs text-white tracking-widest uppercase [writing-mode:vertical-rl] rotate-180">
-                    Authentic Streetwear
-                </p>
             </div>
         </section>
     );

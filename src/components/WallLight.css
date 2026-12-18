@@ -1,0 +1,51 @@
+.rack-stage {
+    container-type: size;
+    isolation: isolate;
+    background: var(--color-background);
+}
+
+.rack-stage canvas {
+    z-index: 1;
+}
+
+.rack-lights {
+    position: absolute;
+    inset: 0;
+    opacity: var(--stage-level, 0);
+    background: radial-gradient(ellipse 57% 50% at 50% 54%, #414141, #191919 58%, transparent);
+}
+
+/* Soft spill from a single overhead light, with the source outside the frame. */
+.rack-lights::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: conic-gradient(from 145deg at 50% -14%,
+        transparent, #fff1 13deg, #ffffff36 35deg, #fff1 57deg, transparent 70deg);
+    mask-image: linear-gradient(#000 0%, #000b 42%, transparent 95%);
+}
+
+.rack-wordmark {
+    position: absolute;
+    top: 21%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: min(7cqw, 6cqh);
+    line-height: 1;
+    color: #eee;
+    text-shadow: 0 0 0.45em #ffffff45;
+    pointer-events: none;
+}
+
+.rack-wordmark i {
+    position: absolute;
+    top: 79%;
+    width: 0.22em;
+    height: 1.5px;
+    border-radius: 100%;
+    transform-origin: right;
+    margin-left: -0.22em;
+    background: linear-gradient(90deg, transparent, #ffb045 50%, #fffbe1);
+    box-shadow: 0 0 4px #ff932e, 0 0 9px #ff650080;
+    opacity: 0;
+}

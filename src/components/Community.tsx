@@ -1,3 +1,6 @@
+"use client";
+
+import { useMarket } from "@/components/Market";
 import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -14,19 +17,20 @@ const PHOTOS = [
 ];
 
 export default function Community() {
+    const { t } = useMarket();
     return (
         <section
             className="border-grid-b flex flex-col gap-6 px-4 py-16 md:min-h-[100dvh] md:px-6 md:pt-24 md:pb-10"
             id="community"
         >
-            <h2 className="container mx-auto text-4xl text-white md:text-6xl">The Community</h2>
+            <h2 className="container mx-auto text-4xl text-white md:text-6xl">{t("Cộng đồng")}</h2>
 
             <div className="container mx-auto grid h-[80dvh] grid-cols-2 grid-rows-3 gap-3 md:h-auto md:flex-1 md:grid-cols-4 md:grid-rows-2">
                 {PHOTOS.map(({ src, tall }) => (
                     <div key={src} className={cn("group relative min-h-0 overflow-hidden bg-zinc-950", tall && "md:row-span-2")}>
                         <Image
                             src={src}
-                            alt="Khách ghé INNOIR Store, Đà Nẵng"
+                            alt={t("Khách ghé INNOIR Store, Đà Nẵng")}
                             fill
                             sizes="(min-width: 768px) 25vw, 50vw"
                             className="object-cover object-[50%_40%] transition duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transition-none md:grayscale md:group-hover:grayscale-0"
@@ -39,7 +43,7 @@ export default function Community() {
                 href={routes.community}
                 className="mx-auto flex min-h-12 items-center rounded-full border border-white/20 px-8 font-mono text-sm tracking-widest text-white uppercase transition-colors duration-300 hover:border-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
             >
-                View full community
+                {t("Xem cộng đồng")}
             </Link>
         </section>
     );

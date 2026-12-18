@@ -1,3 +1,6 @@
+"use client";
+
+import { useMarket } from "@/components/Market";
 import { Accordion } from "@/components/ui/accordion";
 
 const FAQS = [
@@ -24,12 +27,13 @@ const FAQS = [
 ];
 
 export default function OrderingFAQ() {
+    const { t } = useMarket();
     return (
         <section className="border-grid-b px-4 py-16 md:px-6 md:py-24" id="faq">
             <div className="container mx-auto grid gap-8 md:grid-cols-[1fr_2fr] md:gap-16">
                 <h2 className="text-4xl text-white md:text-6xl">FAQ</h2>
                 <div>
-                    <Accordion items={FAQS} />
+                    <Accordion items={FAQS.map(({ title, content }) => ({ title: t(title), content: t(content) }))} />
                 </div>
             </div>
         </section>

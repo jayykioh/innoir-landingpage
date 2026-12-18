@@ -1,5 +1,6 @@
 "use client";
 
+import { T } from "@/components/Market";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
@@ -19,12 +20,12 @@ export default function IdentityOutro() {
 
                 <div className="flex flex-wrap justify-center gap-8">
                     <Link href="/#shop" className="group flex items-center gap-2 px-6 py-3 border border-white/20 rounded-full hover:bg-white hover:text-black transition-all">
-                        <span className="font-mono text-xs tracking-widest uppercase">View Collection</span>
+                        <span className="font-mono text-xs tracking-widest uppercase"><T text="Xem bộ sưu tập" /></span>
                         <ArrowUpRight size={14} className="group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
                     </Link>
 
                     <Link href="/#community" className="group flex items-center gap-2 px-6 py-3 border border-white/20 rounded-full hover:bg-white hover:text-black transition-all">
-                        <span className="font-mono text-xs tracking-widest uppercase">Community</span>
+                        <span className="font-mono text-xs tracking-widest uppercase"><T text="Cộng đồng" /></span>
                         <ArrowUpRight size={14} className="group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
                     </Link>
                 </div>

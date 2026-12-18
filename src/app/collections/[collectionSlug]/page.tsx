@@ -1,3 +1,4 @@
+import { T } from "@/components/Market";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -64,7 +65,7 @@ export default async function CollectionPage({ params }: CollectionPageProps) {
         <main className="min-h-screen bg-black text-white selection:bg-white selection:text-black">
             <Header />
             <CollectionHero collection={collection} productCount={collectionProducts.length} />
-            <Suspense fallback={<div className="border-b border-white/10 px-4 py-16 text-white md:px-6">Đang tải sản phẩm...</div>}>
+            <Suspense fallback={<div className="border-b border-white/10 px-4 py-16 text-white md:px-6"><T text="Đang tải sản phẩm..." /></div>}>
                 <CollectionProductBrowser products={collectionProducts} />
             </Suspense>
             <Footer />

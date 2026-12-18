@@ -1,5 +1,6 @@
 "use client";
 
+import { T, useMarket } from "@/components/Market";
 import { useState } from "react";
 import Link from "next/link";
 import ProductCard from "@/components/collections/ProductCard";
@@ -10,6 +11,7 @@ import { routes } from "@/lib/site";
 const FILTERS = [{ slug: "", title: "Tất cả" }, ...collections];
 
 export default function Storefront() {
+    const { t } = useMarket();
     const [filter, setFilter] = useState("");
     const visibleProducts = filter ? products.filter(product => product.collectionSlug === filter) : products;
 
@@ -17,16 +19,16 @@ export default function Storefront() {
         <section className="border-grid-b px-4 py-16 md:px-6 md:py-24" id="shop">
             <div className="container mx-auto">
                 <div className="mb-8 flex items-end justify-between gap-6">
-                    <h2 className="font-sans! text-3xl text-white md:text-5xl">Gian hàng</h2>
+                    <h2 className="font-sans! text-3xl text-white md:text-5xl"><T text="Gian hàng" /></h2>
                     <Link
                         href={routes.shop}
                         className="flex min-h-11 shrink-0 items-center text-base text-white underline decoration-white/40 underline-offset-4 transition-colors hover:decoration-white"
                     >
-                        Xem tất cả
+                        <T text="Xem tất cả" />
                     </Link>
                 </div>
 
-                <div role="group" aria-label="Lọc theo bộ sưu tập" className="mb-6 flex flex-wrap gap-2">
+                <div role="group" aria-label={t("Lọc theo bộ sưu tập")} className="mb-6 flex flex-wrap gap-2">
                     {FILTERS.map(({ slug, title }) => (
                         <button
                             key={slug}
@@ -38,7 +40,7 @@ export default function Storefront() {
                                 filter === slug ? "border-white bg-white text-black" : "border-white/20 text-white hover:border-white",
                             )}
                         >
-                            {title}
+                            <T text={title} />
                         </button>
                     ))}
                 </div>

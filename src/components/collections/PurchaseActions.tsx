@@ -2,7 +2,7 @@
 
 import { useRef, useState, type MouseEvent } from "react";
 import { PRODUCT_STATUS_LABEL, type CollectionProduct } from "@/data/collections";
-import { formatVnd } from "@/lib/format";
+import { Price, T, useMarket } from "@/components/Market";
 import { siteConfig } from "@/lib/site";
 
 const BUTTON =
@@ -10,16 +10,17 @@ const BUTTON =
 const PRIMARY = `${BUTTON} bg-white text-black hover:bg-zinc-300`;
 
 export default function PurchaseActions({ product }: { product: CollectionProduct }) {
+    const { t } = useMarket();
     const [size, setSize] = useState("");
     const [needsSize, setNeedsSize] = useState(false);
     const [copied, setCopied] = useState<boolean | null>(null);
     const sizesRef = useRef<HTMLFieldSetElement>(null);
 
     if (product.status !== "available") {
-        return <p className="border border-white/15 p-4 text-base text-white/80">{PRODUCT_STATUS_LABEL[product.status]}</p>;
+        return <p className="border border-white/15 p-4 text-base text-white/80"><T text={PRODUCT_STATUS_LABEL[product.status]} /></p>;
     }
 
-    const message = `Chào INNOIR, mình muốn mua ${product.name}, size ${size}.`;
+    const message = t("Chào INNOIR, mình muốn mua {name}, size {size}.").replace("{name}", product.name).replace("{size}", size);
 
     const handleOrder = (event: MouseEvent) => {
         sizesRef.current?.scrollIntoView({ block: "center" });
@@ -49,7 +50,7 @@ export default function PurchaseActions({ product }: { product: CollectionProduc
     return (
         <div>
             <fieldset ref={sizesRef} aria-describedby={needsSize ? "size-error" : undefined}>
-                <legend className="text-base text-white">Chọn size</legend>
+                <legend className="text-base text-white"><T text="Chọn size" /></legend>
                 <div className="mt-3 flex flex-wrap gap-2">
                     {product.sizes.map(option => (
                         <label
@@ -74,30 +75,30 @@ export default function PurchaseActions({ product }: { product: CollectionProduc
                 </div>
                 {needsSize && (
                     <p id="size-error" role="alert" className="mt-3 text-base text-red-400">
-                        Bạn chọn size trước nhé.
+                        <T text="Bạn chọn size trước nhé." />
                     </p>
                 )}
             </fieldset>
 
-            <p className="mt-3 text-sm leading-6 text-white/60">Chưa chắc size? Nhắn chiều cao và cân nặng, shop tư vấn cho bạn.</p>
+            <p className="mt-3 text-sm leading-6 text-white/60"><T text="Chưa chắc size? Nhắn chiều cao và cân nặng, shop tư vấn cho bạn." /></p>
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 <a {...instagram} className={`${PRIMARY} max-lg:hidden`}>
-                    Đặt qua Instagram
+                    <T text="Đặt qua Instagram" />
                 </a>
                 <a
                     {...instagram}
                     href={siteConfig.social.facebook.url}
                     className={`${BUTTON} border border-white/30 text-white hover:border-white hover:bg-white hover:text-black max-lg:col-span-full`}
                 >
-                    Đặt qua Facebook
+                    <T text="Đặt qua Facebook" />
                 </a>
             </div>
 
             <div role="status">
                 {copied !== null && (
                     <p className="mt-4 border border-white/15 p-4 text-base leading-7 text-white/80">
-                        {copied ? "Đã chép tin nhắn đặt hàng, bạn dán vào khung chat là xong:" : "Bạn gửi shop tin nhắn này nhé:"}{" "}
+                        {t(copied ? "Đã chép tin nhắn đặt hàng, bạn dán vào khung chat là xong:" : "Bạn gửi shop tin nhắn này nhé:")}{" "}
                         <span className="text-white select-all">{message}</span>
                     </p>
                 )}
@@ -105,11 +106,11 @@ export default function PurchaseActions({ product }: { product: CollectionProduc
 
             <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-4 border-t border-white/15 bg-black px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
                 <p className="text-base leading-tight font-semibold text-white">
-                    {formatVnd(product.priceVnd)}
-                    <span className="block text-sm font-normal text-white/70">{size ? `Size ${size}` : "Chưa chọn size"}</span>
+                    <Price value={product.priceVnd} />
+                    <span className="block text-sm font-normal text-white/70">{size ? `${t("Kích cỡ")} ${size}` : t("Chưa chọn size")}</span>
                 </p>
                 <a {...instagram} className={PRIMARY}>
-                    Đặt qua Instagram
+                    <T text="Đặt qua Instagram" />
                 </a>
             </div>
         </div>

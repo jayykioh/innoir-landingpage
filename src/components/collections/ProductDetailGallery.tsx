@@ -1,5 +1,6 @@
 "use client";
 
+import { useMarket } from "@/components/Market";
 import { useState } from "react";
 import Image from "next/image";
 import type { CollectionProduct } from "@/data/collections";
@@ -9,6 +10,7 @@ type ProductDetailGalleryProps = {
 };
 
 export default function ProductDetailGallery({ product }: ProductDetailGalleryProps) {
+    const { t } = useMarket();
     const [activeImage, setActiveImage] = useState(product.images[0]);
     const activeImageIndex = product.images.indexOf(activeImage);
 
@@ -27,7 +29,7 @@ export default function ProductDetailGallery({ product }: ProductDetailGalleryPr
                             className={`group relative h-20 w-20 shrink-0 overflow-hidden border bg-zinc-950 transition-colors duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white lg:h-[88px] lg:w-[88px] ${
                                 isActive ? "border-white" : "border-white/15 hover:border-white/60"
                             }`}
-                            aria-label={`Xem ảnh ${index + 1} của ${product.name}`}
+                            aria-label={`${t("Xem ảnh")} ${index + 1} · ${product.name}`}
                             aria-pressed={isActive}
                         >
                             <Image
@@ -46,7 +48,7 @@ export default function ProductDetailGallery({ product }: ProductDetailGalleryPr
                 <div className="relative aspect-square overflow-hidden border border-white/10 bg-zinc-950">
                     <Image
                         src={activeImage}
-                        alt={`${product.name}, ảnh ${activeImageIndex + 1}`}
+                        alt={`${product.name}, ${t("ảnh")} ${activeImageIndex + 1}`}
                         fill
                         priority
                         sizes="(min-width: 1024px) 50vw, 100vw"

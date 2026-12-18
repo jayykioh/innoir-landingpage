@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Syne, Be_Vietnam_Pro } from "next/font/google";
 import "./globals.css";
+import { MarketProvider } from "@/components/Market";
 import { SmoothScroll } from "@/components/SmoothScroll";
 import { absoluteUrl, routes, siteConfig, socialProfileUrls } from "@/lib/site";
 
@@ -134,9 +135,9 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-        <SmoothScroll>
-          {children}
-        </SmoothScroll>
+        <MarketProvider>
+          <SmoothScroll>{children}</SmoothScroll>
+        </MarketProvider>
       </body>
     </html>
   );

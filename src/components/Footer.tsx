@@ -1,21 +1,23 @@
 "use client";
 
+import { useMarket } from "@/components/Market";
 import { Facebook, MessageCircle, AtSign, Instagram } from "lucide-react";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { routes, siteConfig } from "@/lib/site";
 
 const PAGES = [
-    { href: routes.shop, label: "Shop" },
-    { href: routes.identity, label: "Identity" },
-    { href: routes.community, label: "Community" },
-    { href: "/#location", label: "Location" },
+    { href: routes.shop, label: "Mua sắm" },
+    { href: routes.identity, label: "Thương hiệu" },
+    { href: routes.community, label: "Cộng đồng" },
+    { href: "/#location", label: "Cửa hàng" },
     { href: "/#faq", label: "FAQ" },
 ];
 
 export default function Footer() {
     const text = "INNOIR".split("");
 
+    const { t } = useMarket();
     return (
         <footer className="relative w-full bg-background pt-20 pb-10 px-6 border-grid-t" id="contact">
             <div className="flex flex-col items-center justify-center text-center">
@@ -39,10 +41,10 @@ export default function Footer() {
                     ))}
                 </div>
 
-                <nav aria-label="Chân trang" className="flex flex-wrap justify-center gap-x-8 text-base text-white/70">
+                <nav aria-label={t("Chân trang")} className="flex flex-wrap justify-center gap-x-8 text-base text-white/70">
                     {PAGES.map(page => (
                         <Link key={page.href} href={page.href} className="flex min-h-11 items-center transition-colors hover:text-white">
-                            {page.label}
+                            {t(page.label)}
                         </Link>
                     ))}
                 </nav>
