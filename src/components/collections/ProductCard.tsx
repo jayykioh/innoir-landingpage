@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 import { PRODUCT_STATUS_LABEL, type CollectionProduct } from "@/data/collections";
+import { outfits } from "@/data/outfits";
 import { Price, T } from "@/components/Market";
 
 type ProductCardProps = {
@@ -10,37 +10,48 @@ type ProductCardProps = {
 };
 
 export default function ProductCard({ product, priority = false }: ProductCardProps) {
+    const photo = outfits.find(outfit => outfit.topSlug === product.slug)?.topImage;
+    const dark = product.tags.includes("white");
+    // images[1] is the back cut-out; hover/focus swaps to it.
+    const back = photo ? product.images[1] : undefined;
+
     return (
         <Link
             href={`/collections/${product.collectionSlug}/${product.slug}`}
-            className="group/card block border border-white/10 bg-white/[0.02] outline-none transition-colors duration-300 hover:border-white/40 focus-visible:border-white focus-visible:ring-2 focus-visible:ring-white/60"
+            className="group/card block min-w-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
         >
-            <div className="relative aspect-square overflow-hidden bg-zinc-950">
-                <Image
-                    src={product.images[0]}
-                    alt={product.name}
-                    fill
-                    sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 50vw"
-                    priority={priority}
-                    className="object-cover transition duration-700 ease-out group-hover/card:scale-[1.03] motion-reduce:transition-none"
-                />
-                <div className="absolute left-2.5 top-2.5 sm:left-4 sm:top-4 border border-white/20 bg-black/80 px-2 py-0.5 text-xs text-white sm:px-3 sm:py-1 sm:text-sm">
+            <div className={`relative aspect-square overflow-hidden ${dark ? "bg-radial from-[#414141] to-[#191919] text-white" : "bg-radial from-[#faf9f6] to-[#dbdad6] text-black"}`}>
+                <div className={`absolute ${photo ? "inset-[10%] drop-shadow-[0_12px_10px_rgba(0,0,0,0.18)]" : "inset-0"}`}>
+                    <Image
+                        src={photo ?? product.images[0]}
+                        alt=""
+                        fill
+                        sizes="(min-width: 1024px) 20vw, (min-width: 768px) 33vw, 50vw"
+                        priority={priority}
+                        className={`object-contain motion-safe:transition-[opacity,transform] motion-safe:duration-700 motion-safe:ease-out motion-safe:group-hover/card:scale-110 motion-safe:group-focus-visible/card:scale-110 ${back ? "group-hover/card:opacity-0 group-focus-visible/card:opacity-0" : ""}`}
+                    />
+                    {back && (
+                        <Image
+                            src={back}
+                            alt=""
+                            fill
+                            sizes="(min-width: 1024px) 20vw, (min-width: 768px) 33vw, 50vw"
+                            className="object-contain opacity-0 motion-safe:transition-[opacity,transform] motion-safe:duration-700 motion-safe:ease-out group-hover/card:opacity-100 group-focus-visible/card:opacity-100 motion-safe:group-hover/card:scale-110 motion-safe:group-focus-visible/card:scale-110"
+                        />
+                    )}
+                </div>
+                <span className="absolute left-2 top-2 bg-black px-2 py-1 text-[10px] font-medium uppercase tracking-wide text-white md:text-xs">
                     <T text={PRODUCT_STATUS_LABEL[product.status]} />
-                </div>
-                <div className="absolute bottom-2.5 right-2.5 sm:bottom-4 sm:right-4 flex h-8 w-8 sm:h-11 sm:w-11 items-center justify-center rounded-full bg-white text-black transition-transform duration-300 group-hover/card:-translate-y-1 group-hover/card:translate-x-1 motion-reduce:transition-none">
-                    <ArrowUpRight className="h-3.5 w-3.5 sm:h-[18px] sm:w-[18px]" aria-hidden="true" />
-                </div>
+                </span>
             </div>
-
-            <div className="grid gap-2 p-3 sm:p-4 md:grid-cols-[1fr_auto] md:p-5">
-                <div>
-                    <h3 className="text-balance text-sm font-black uppercase leading-tight tracking-tighter text-white sm:text-xl md:text-2xl">
-                        {product.name}
-                    </h3>
-                    <p className="mt-1 text-sm text-white/60"><T text="Kích cỡ" /> {product.sizes.join(", ")}</p>
-                </div>
-                <p className="text-base font-semibold text-white sm:text-lg md:text-right"><Price value={product.priceVnd} /></p>
-            </div>
+            <h3 className="mt-4 truncate font-sans! text-sm font-normal tracking-tight text-white md:text-base">
+                {product.name}
+            </h3>
+            <p className="mt-1.5 text-sm font-medium text-white md:text-base"><Price value={product.priceVnd} /></p>
+            <span
+                aria-hidden="true"
+                className={`mt-2.5 block size-5 rounded-full border-2 ring-1 ring-white/40 ${dark ? "border-black bg-white" : "border-black bg-[#111]"}`}
+            />
         </Link>
     );
 }

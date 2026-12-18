@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { products } from "@/data/collections";
 import { outfits } from "@/data/outfits";
 import { Price, useMarket } from "@/components/Market";
@@ -26,6 +25,7 @@ const WALL_Z = -0.059;
 const SPOT = 13;
 const TURN_IN = 0.22; // radians of inward turn per metre away from the centre
 const SWIPE_PX = 8; // movement before a press becomes a drag
+const BACK_Z = -0.03; // the back photo sits in front of the hanger body once turned round
 
 const wrap = (value: number, size: number) => ((value % size) + size) % size;
 const indexAt = (offset: number) => wrap(Math.round(-offset / SPACING), outfits.length);
@@ -86,7 +86,11 @@ function shirtGeometry(height: number) {
     return geometry;
 }
 
-type Hung = { group: THREE.Group; angle: number; spin: number; twist: number; twistSpin: number; length: number; base: number };
+type Hung = {
+    group: THREE.Group; angle: number; spin: number; twist: number; twistSpin: number; length: number; base: number;
+    /** Turn around the hook, 0 = front, PI = back. */
+    flip: number; flipSpin: number; flipTarget: number; hasBack: boolean;
+};
 
 function RackSign() {
     const signRef = useRef<HTMLSpanElement>(null);
@@ -275,7 +279,7 @@ export default function WallLight() {
             }));
             return images.get(url)!;
         };
-        const photo = (texture: THREE.Texture) => {
+        const photo = (texture: THREE.Texture, twoSided: boolean) => {
             texture.colorSpace = THREE.SRGBColorSpace;
             texture.anisotropy = 4;
             const { width, height } = texture.image as HTMLImageElement;
@@ -286,7 +290,7 @@ export default function WallLight() {
                 // and leave headroom for the key light without filmic highlight compression.
                 keep(new THREE.MeshLambertMaterial({
                     map: texture, color: "#ababab", vertexColors: true, toneMapped: false,
-                    transparent: true, alphaTest: 0.1, side: THREE.DoubleSide,
+                    transparent: true, alphaTest: 0.1, side: twoSided ? THREE.FrontSide : THREE.DoubleSide,
                 })),
             );
             mesh.castShadow = true;
@@ -303,13 +307,28 @@ export default function WallLight() {
             group.add(neck, body);
             scene.add(group);
 
+            const item: Hung = {
+                group, angle: 0, spin: 0, twist: 0, twistSpin: 0, length: 0.6 + (i % 3) * 0.05, base: i * SPACING,
+                flip: 0, flipSpin: 0, flipTarget: 0, hasBack: false,
+            };
+            const backImage = findProduct(outfit.topSlug)?.images[1];
+
             load(outfit.topImage).then(top => {
                 if (disposed) return;
-                group.add(photo(top));
+                group.add(photo(top, Boolean(backImage)));
                 start();
             }).catch(() => {}); // a missing photo leaves the empty hanger
+            if (backImage) load(backImage).then(texture => {
+                if (disposed) return;
+                const back = photo(texture, true);
+                back.rotation.y = Math.PI;
+                back.position.z = BACK_Z;
+                group.add(back);
+                item.hasBack = true;
+                start();
+            }).catch(() => {}); // no back photo: the tee simply does not turn
 
-            return { group, angle: 0, spin: 0, twist: 0, twistSpin: 0, length: 0.6 + (i % 3) * 0.05, base: i * SPACING };
+            return item;
         });
 
         const resize = () => {
@@ -322,6 +341,8 @@ export default function WallLight() {
             camera.lookAt(0, -0.155, 0);
             camera.updateProjectionMatrix();
         };
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
         const metresPerPixel = () => (2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect) / stage.clientWidth;
 
         // Start with the input, not the spring's arrival. Repeated steps continue
@@ -372,7 +393,8 @@ export default function WallLight() {
                     // Side outfits turn in towards the centre for depth.
                     const turnIn = THREE.MathUtils.clamp(-x * TURN_IN, -0.25, 0.25);
                     if (reduced) {
-                        item.group.rotation.set(0, turnIn, 0);
+                        item.flip = item.flipTarget;
+                        item.group.rotation.set(0, turnIn + item.flip, 0);
                         continue;
                     }
                     // Pendulum hanging from the hook: the rail accelerates, the outfit lags behind.
@@ -382,7 +404,12 @@ export default function WallLight() {
                     // The hook turns a little on the rail when moved, then settles.
                     item.twistSpin += (-20 * item.twist - 6 * item.twistSpin - velocity * 0.35) * dt;
                     item.twist = THREE.MathUtils.clamp(item.twist + item.twistSpin * dt, -0.1, 0.1);
-                    item.group.rotation.set(0, turnIn + item.twist, item.angle);
+                    // Turning round on the hook: a spring with a little overshoot, like a real hanger.
+                    item.flipSpin += (60 * (item.flipTarget - item.flip) - 12 * item.flipSpin) * dt;
+                    item.flip += item.flipSpin * dt;
+                    if (Math.abs(item.flipTarget - item.flip) + Math.abs(item.flipSpin) > 1e-3) busy = true;
+                    else item.flip = item.flipTarget;
+                    item.group.rotation.set(0, turnIn + item.twist + item.flip, item.angle);
                     if (Math.abs(item.angle) + Math.abs(item.spin) + Math.abs(item.twist) + Math.abs(item.twistSpin) > 2e-4) busy = true;
                 }
             }
@@ -469,7 +496,19 @@ export default function WallLight() {
             if (drag?.id !== event.pointerId) return;
             const { active, lastT } = drag;
             drag = null;
-            if (!active) return;
+            if (!active) {
+                // A tap turns the tee under the pointer round, if it has a back.
+                const rect = stage.getBoundingClientRect();
+                pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+                raycaster.setFromCamera(pointer, camera);
+                const hit = raycaster.intersectObjects(hung.map(item => item.group), true)[0];
+                const item = hit && hung.find(entry => entry.group === hit.object.parent);
+                if (item?.hasBack) {
+                    item.flipTarget = item.flipTarget ? 0 : Math.PI;
+                    start();
+                }
+                return;
+            }
             // Throw: carry the release speed (unless the finger stopped first), land on the nearest hanger.
             if (event.timeStamp - lastT > 80) velocity = 0;
             const current = Math.round(offset / SPACING);
@@ -548,39 +587,10 @@ export default function WallLight() {
                 <RackSign />
             </div>
 
-            <div className="flex min-w-0 flex-col justify-between gap-4 px-4 py-4 md:px-6 lg:border-l lg:border-white/10 lg:px-[2.6vw] lg:pt-28 lg:pb-12">
-                <div className="flex items-center justify-between gap-4">
-                    <p className="font-mono text-sm tracking-widest text-white/70" aria-live="polite">
-                        {String(index + 1).padStart(2, "0")} / {String(outfits.length).padStart(2, "0")}
-                    </p>
-                    <p className="font-mono text-xs text-white/60">{t("Kéo để đổi áo")}</p>
-                    <div className="flex gap-2">
-                        {([-1, 1] as const).map(direction => (
-                            <button
-                                key={direction}
-                                type="button"
-                                onClick={() => stepRef.current(direction)}
-                                aria-label={t(direction < 0 ? "Áo trước" : "Áo tiếp theo")}
-                                className="flex h-11 w-11 cursor-pointer items-center justify-center border border-white/20 text-white transition-colors hover:border-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-                            >
-                                {direction < 0 ? <ArrowLeft size={18} aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
+            <div className="flex min-w-0 flex-col justify-center gap-4 px-4 py-4 md:px-6 lg:border-l lg:border-white/10 lg:px-[2.6vw] lg:py-12">
                 {product && (
-                    <div className={`flex flex-1 flex-col justify-evenly gap-4 text-white transition-opacity duration-200 motion-reduce:transition-none lg:gap-6 ${lit ? "opacity-100" : "opacity-0"}`}>
-                        <div className="flex items-center gap-4 lg:flex-1 lg:flex-col lg:items-stretch lg:justify-evenly lg:gap-6">
-                            <div className="relative size-24 shrink-0 overflow-hidden border border-white/15 sm:size-32 lg:aspect-[1.6] lg:h-auto lg:w-full lg:max-w-[48dvh] lg:self-center">
-                                <Image
-                                    src={product.images[0]}
-                                    alt=""
-                                    fill
-                                    sizes="(min-width: 1024px) 64vw, 320px"
-                                    className="scale-[2.5] object-cover lg:scale-[2]"
-                                />
-                            </div>
+                    <div className={`flex flex-col gap-6 text-white transition-opacity duration-200 motion-reduce:transition-none lg:gap-6 ${lit ? "opacity-100" : "opacity-0"}`}>
+                        <div className="flex items-center gap-4">
                             <div className="grid min-w-0 gap-2 lg:gap-5">
                                 <h2 className="text-balance text-xl leading-none sm:text-3xl lg:text-[3.1vw]">{product.name}</h2>
                                 <p className="font-mono text-sm lg:text-lg"><Price value={product.priceVnd} /></p>

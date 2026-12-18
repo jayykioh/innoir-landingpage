@@ -1,54 +1,43 @@
 "use client";
 
-import { T, useMarket } from "@/components/Market";
 import { useState } from "react";
-import Link from "next/link";
+import { T } from "@/components/Market";
 import ProductCard from "@/components/collections/ProductCard";
-import { collections, products } from "@/data/collections";
-import { cn } from "@/lib/utils";
-import { routes } from "@/lib/site";
+import { products } from "@/data/collections";
 
-const FILTERS = [{ slug: "", title: "Tất cả" }, ...collections];
+const TABS = [
+    { label: "Tất cả", tag: null },
+    { label: "Áo trắng", tag: "white" },
+    { label: "Áo đen", tag: "black" },
+] as const;
 
 export default function Storefront() {
-    const { t } = useMarket();
-    const [filter, setFilter] = useState("");
-    const visibleProducts = filter ? products.filter(product => product.collectionSlug === filter) : products;
+    const [tab, setTab] = useState<(typeof TABS)[number]["tag"]>(null);
+    const visible = tab ? products.filter(product => product.tags.includes(tab)) : products;
 
     return (
-        <section className="border-grid-b px-4 py-16 md:px-6 md:py-24" id="shop">
-            <div className="container mx-auto">
-                <div className="mb-8 flex items-end justify-between gap-6">
-                    <h2 className="font-sans! text-3xl text-white md:text-5xl"><T text="Gian hàng" /></h2>
-                    <Link
-                        href={routes.shop}
-                        className="flex min-h-11 shrink-0 items-center text-base text-white underline decoration-white/40 underline-offset-4 transition-colors hover:decoration-white"
-                    >
-                        <T text="Xem tất cả" />
-                    </Link>
+        <section id="shop" className="border-grid-b px-4 pb-14 pt-16 md:px-[3vw] md:pb-20 md:pt-20">
+            <div className="mx-auto max-w-[1800px]">
+                <div className="mb-8 flex flex-wrap items-center justify-between gap-x-10 gap-y-3 md:mb-12">
+                    <h2 className="font-sans! text-3xl font-bold tracking-tight md:text-4xl">
+                        <T text="Hàng mới" />
+                    </h2>
+                    <div className="flex flex-wrap gap-x-8 gap-y-1 md:gap-x-12" role="group">
+                        {TABS.map(({ label, tag }) => (
+                            <button
+                                key={label}
+                                type="button"
+                                aria-pressed={tab === tag}
+                                onClick={() => setTab(tag)}
+                                className={`min-h-11 cursor-pointer text-lg transition-colors md:text-2xl ${tab === tag ? "text-white" : "text-white/45 hover:text-white/80"}`}
+                            >
+                                <T text={label} />
+                            </button>
+                        ))}
+                    </div>
                 </div>
-
-                <div role="group" aria-label={t("Lọc theo bộ sưu tập")} className="mb-6 flex flex-wrap gap-2">
-                    {FILTERS.map(({ slug, title }) => (
-                        <button
-                            key={slug}
-                            type="button"
-                            aria-pressed={filter === slug}
-                            onClick={() => setFilter(slug)}
-                            className={cn(
-                                "min-h-11 cursor-pointer border px-4 font-mono text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white",
-                                filter === slug ? "border-white bg-white text-black" : "border-white/20 text-white hover:border-white",
-                            )}
-                        >
-                            <T text={title} />
-                        </button>
-                    ))}
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
-                    {visibleProducts.map(product => (
-                        <ProductCard key={product.id} product={product} />
-                    ))}
+                <div className="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-6 lg:grid-cols-5">
+                    {visible.map(product => <ProductCard key={product.id} product={product} />)}
                 </div>
             </div>
         </section>

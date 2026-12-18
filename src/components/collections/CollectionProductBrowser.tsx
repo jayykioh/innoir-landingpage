@@ -92,7 +92,7 @@ export default function CollectionProductBrowser({ products }: CollectionProduct
                 </div>
 
                 {visibleProducts.length > 0 ? (
-                    <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
+                    <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-6 lg:grid-cols-5">
                         {visibleProducts.map((product, index) => (
                             <ProductCard key={product.id} product={product} priority={index < 2} />
                         ))}
