@@ -2,6 +2,7 @@
 
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import Image from "next/image";
+import { T } from "@/components/Market";
 
 export default function IdentityIntro() {
     const x = useMotionValue(0);
@@ -50,7 +51,7 @@ export default function IdentityIntro() {
                 className="text-center will-change-transform"
             >
                 <span className="font-mono text-xs uppercase tracking-[0.5em] text-white/50 block mb-12 translate-z-10">
-                    IDENTITY FILE
+                    <T text="Hồ sơ thương hiệu" />
                 </span>
 
                 <h1 className="text-[15vw] leading-[0.8] font-display font-black uppercase tracking-tighter mix-blend-difference mb-8 translate-z-20">
@@ -58,8 +59,8 @@ export default function IdentityIntro() {
                 </h1>
 
                 <p className="font-mono text-sm md:text-base text-gray-400 tracking-widest uppercase max-w-md mx-auto translate-z-10">
-                    Designed in Da Nang.<br />
-                    Built with intention.
+                    <T text="Thiết kế tại Đà Nẵng." /><br />
+                    <T text="Làm ra có chủ đích." />
                 </p>
             </motion.div>
 

@@ -72,6 +72,12 @@ h6 {
     letter-spacing: -0.02em;
 }
 
+nav .font-display:lang(vi),
+#explore .font-display:lang(vi),
+#community h2:lang(vi) {
+    font-family: var(--font-sans);
+}
+
 /* Custom Utilities for "Modern Swiss" Grid */
 .border-grid {
     border: 1px solid rgba(255, 255, 255, 0.1);

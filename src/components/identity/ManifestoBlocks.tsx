@@ -4,15 +4,16 @@ import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { useRef } from "react";
 import ScrollReveal from "@/components/ScrollReveal";
 import TextType from "@/components/TextType";
+import { useMarket } from "@/components/Market";
 
 const MANIFESTO = [
-    { title: "DA NANG.", subtitle: "Local roots. Global taste." },
-    { title: "INNOIR.", subtitle: "Minimal streetwear, with intention." },
+    { title: "DA NANG.", subtitle: "Gốc địa phương. Gu toàn cầu." },
+    { title: "INNOIR.", subtitle: "Streetwear tối giản, có chủ đích." },
 ];
 
 export default function ManifestoBlocks() {
     return (
-        <section className="py-32 px-6 bg-background text-white overflow-hidden perspective-1000">
+        <section className="py-20 md:py-28 px-6 bg-background text-white overflow-hidden perspective-1000">
             <div className="container mx-auto max-w-6xl">
                 {MANIFESTO.map((item, index) => (
                     <ManifestoItem key={index} item={item} index={index} />
@@ -25,6 +26,7 @@ export default function ManifestoBlocks() {
 function ManifestoItem({ item, index }: { item: typeof MANIFESTO[0], index: number }) {
     const ref = useRef<HTMLDivElement>(null);
     const isEven = index % 2 === 0;
+    const { t } = useMarket();
 
     // Tilt Logic
     const x = useMotionValue(0);
@@ -55,7 +57,7 @@ function ManifestoItem({ item, index }: { item: typeof MANIFESTO[0], index: numb
     };
 
     return (
-        <div className={`flex w-full mb-32 last:mb-0 ${isEven ? 'justify-end text-right' : 'justify-start text-left'}`}>
+        <div className={`flex w-full mb-16 md:mb-24 last:mb-0 ${isEven ? 'justify-end text-right' : 'justify-start text-left'}`}>
             <motion.div
                 ref={ref}
                 onMouseMove={handleMouseMove}
@@ -81,7 +83,8 @@ function ManifestoItem({ item, index }: { item: typeof MANIFESTO[0], index: numb
 
                 <div className="mt-4 translate-z-10 relative z-10">
                     <TextType
-                        text={item.subtitle}
+                        key={t(item.subtitle)} // retype when the language changes
+                        text={t(item.subtitle)}
                         className="font-mono text-sm md:text-lg text-gray-400 uppercase tracking-widest"
                         cursorCharacter=""
                         typingSpeed={40}

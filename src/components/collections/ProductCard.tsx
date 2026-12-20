@@ -40,9 +40,9 @@ export default function ProductCard({ product, priority = false }: ProductCardPr
                         />
                     )}
                 </div>
-                <span className="absolute left-2 top-2 bg-black px-2 py-1 text-[10px] font-medium uppercase tracking-wide text-white md:text-xs">
+                {product.status !== "available" && <span className="absolute left-2 top-2 bg-black px-2 py-1 text-[10px] font-medium uppercase tracking-wide text-white md:text-xs">
                     <T text={PRODUCT_STATUS_LABEL[product.status]} />
-                </span>
+                </span>}
             </div>
             <h3 className="mt-4 truncate font-sans! text-sm font-normal tracking-tight text-white md:text-base">
                 {product.name}

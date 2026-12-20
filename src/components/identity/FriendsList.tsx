@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { T } from "@/components/Market";
 
 const FRIENDS = [
     "NGUYEN XUAN VU",
@@ -18,7 +19,7 @@ export default function FriendsList() {
 
             <div className="container mx-auto px-6 mb-12 text-center">
                 <span className="font-mono text-xs text-white/40 uppercase tracking-[0.3em]">
-                    THE SQUAD / DAY ONES
+                    <T text="Anh em / Từ những ngày đầu" />
                 </span>
             </div>
 
@@ -45,7 +46,7 @@ export default function FriendsList() {
 
             <div className="container mx-auto px-6 mt-12 text-center opacity-40">
                 <p className="font-mono text-xs uppercase tracking-widest">
-                    REAL RECOGNIZE REAL
+                    <T text="Thật thì nhận ra nhau" />
                 </p>
             </div>
         </section>

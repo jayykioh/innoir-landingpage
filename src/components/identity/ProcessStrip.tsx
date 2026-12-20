@@ -1,8 +1,9 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { T } from "@/components/Market";
 
-const STEPS = ["SKETCH", "CUT", "STITCH", "WEAR"];
+const STEPS = ["Phác thảo", "Cắt", "May", "Mặc"];
 
 export default function ProcessStrip() {
     return (
@@ -17,7 +18,7 @@ export default function ProcessStrip() {
                             transition={{ delay: index * 0.1, duration: 0.5 }}
                             className="font-mono text-xs md:text-sm font-bold text-gray-400 uppercase tracking-[0.2em]"
                         >
-                            {step}
+                            <T text={step} />
                         </motion.span>
 
                         {index !== STEPS.length - 1 && (

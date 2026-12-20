@@ -5,7 +5,7 @@ import Link from "next/link";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Pointer } from "lucide-react";
 import { products } from "@/data/collections";
 import { outfits } from "@/data/outfits";
 import { Price, useMarket } from "@/components/Market";
@@ -173,6 +173,7 @@ function RackSign() {
 export default function WallLight() {
     const [index, setIndex] = useState(0);
     const [lit, setLit] = useState(false);
+    const [back, setBack] = useState(false);
     const stageRef = useRef<HTMLDivElement>(null);
     const stepRef = useRef<(direction: 1 | -1) => void>(() => {});
 
@@ -336,6 +337,14 @@ export default function WallLight() {
             return item;
         });
 
+        const centre = () => hung.reduce((a, b) => Math.abs(b.group.position.x) < Math.abs(a.group.position.x) ? b : a);
+        const flip = (item: Hung) => {
+            if (!item.hasBack) return;
+            item.flipTarget = item.flipTarget ? 0 : Math.PI;
+            if (item === centre()) setBack(item.flipTarget !== 0);
+            start();
+        };
+
         const resize = () => {
             const { clientWidth: w, clientHeight: h } = stage;
             if (!w || !h) return;
@@ -411,6 +420,7 @@ export default function WallLight() {
             if (current !== committed) {
                 committed = current;
                 setIndex(current);
+                setBack(centre().flipTarget !== 0);
             }
 
             const settled = !drag?.active && Math.abs(offset - target) < 0.005 && Math.abs(velocity) < 0.025;
@@ -461,9 +471,23 @@ export default function WallLight() {
 
         const onPointerDown = (event: PointerEvent) => {
             if (lightStart < 0 || !event.isPrimary || event.button !== 0) return;
+            if (event.target instanceof Element && event.target.closest("button")) return;
             drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start: offset, active: false, lastT: event.timeStamp };
         };
+        const teeAt = (event: PointerEvent) => {
+            const rect = stage.getBoundingClientRect();
+            pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+            raycaster.setFromCamera(pointer, camera);
+            const hit = raycaster.intersectObjects(hung.map(item => item.group), true)[0];
+            return hit && hung.find(entry => entry.group === hit.object.parent || entry.card === hit.object.parent);
+        };
         const onPointerMove = (event: PointerEvent) => {
+            if (!drag && event.pointerType === "mouse") {
+                // Hand over a tee that can turn round; the grab cursor everywhere else.
+                const over = !(event.target instanceof Element && event.target.closest("button")) && teeAt(event)?.hasBack;
+                stage.style.cursor = over ? "pointer" : "";
+                return;
+            }
             if (drag?.id !== event.pointerId) return;
             const dx = event.clientX - drag.x;
             if (!drag.active) {
@@ -475,6 +499,7 @@ export default function WallLight() {
                 drag.active = true;
                 drag.start = offset;
                 drag.x = event.clientX;
+                stage.style.cursor = "";
                 stage.setPointerCapture(event.pointerId);
                 beginChange();
                 return;
@@ -491,15 +516,8 @@ export default function WallLight() {
             drag = null;
             if (!active) {
                 // A tap turns the tee under the pointer round, if it has a back.
-                const rect = stage.getBoundingClientRect();
-                pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
-                raycaster.setFromCamera(pointer, camera);
-                const hit = raycaster.intersectObjects(hung.map(item => item.group), true)[0];
-                const item = hit && hung.find(entry => entry.group === hit.object.parent || entry.card === hit.object.parent);
-                if (item?.hasBack) {
-                    item.flipTarget = item.flipTarget ? 0 : Math.PI;
-                    start();
-                }
+                const item = teeAt(event);
+                if (item) flip(item);
                 return;
             }
             // Throw: carry the release speed (unless the finger stopped first), land on the nearest hanger.
@@ -568,16 +586,32 @@ export default function WallLight() {
 
     const { t } = useMarket();
     const product = findProduct(outfits[index].topSlug);
+    // Dimmed like the tees beside the spotlight: present but never louder than the shirt.
+    const arrow = "absolute top-1/2 z-10 grid size-12 -translate-y-1/2 cursor-pointer place-items-center text-white/40 drop-shadow-[0_0_8px_#000] transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-white";
 
     return (
         <section
             id="outfits"
             aria-label={t("Rack áo")}
-            className="border-grid-t border-grid-b grid min-h-[100dvh] grid-rows-[max(23rem,64dvh)_auto] bg-background lg:grid-cols-[64fr_36fr] lg:grid-rows-1"
+            className="border-grid-t border-grid-b grid min-h-[100dvh] grid-rows-[max(23rem,64dvh)_auto] lg:min-h-0 lg:h-[calc(100dvh-5rem)] lg:scroll-mt-20 bg-background lg:grid-cols-[64fr_36fr] lg:grid-rows-1"
         >
             <div ref={stageRef} className="rack-stage relative cursor-grab touch-pan-y overflow-hidden bg-background select-none active:cursor-grabbing">
                 <div className="rack-lights" aria-hidden="true" />
                 <RackSign />
+                <div className={`transition-opacity duration-300 motion-reduce:transition-none ${lit ? "opacity-100" : "pointer-events-none opacity-0"}`}>
+                    <button type="button" onClick={() => stepRef.current(-1)} aria-label={t("Áo trước")} className={`${arrow} left-1 md:left-3`}>
+                        <ChevronLeft size={36} strokeWidth={1.25} aria-hidden="true" />
+                    </button>
+                    <button type="button" onClick={() => stepRef.current(1)} aria-label={t("Áo tiếp theo")} className={`${arrow} right-1 md:right-3`}>
+                        <ChevronRight size={36} strokeWidth={1.25} aria-hidden="true" />
+                    </button>
+                    {product?.images[1] && (
+                        <p aria-live="polite" className="pointer-events-none absolute bottom-4 left-4 z-10 flex items-center gap-2 font-mono text-[11px] tracking-widest text-white/45 uppercase md:bottom-5 md:left-5">
+                            <Pointer size={14} aria-hidden="true" className="motion-safe:animate-pulse" />
+                            {t(back ? "Chạm vào áo để xem mặt trước" : "Chạm vào áo để xem mặt sau")}
+                        </p>
+                    )}
+                </div>
             </div>
 
             <div className="flex min-w-0 flex-col justify-center gap-4 px-4 py-4 md:px-6 lg:border-l lg:border-white/10 lg:px-[2.6vw] lg:py-12">
@@ -587,10 +621,7 @@ export default function WallLight() {
                             <div className="grid min-w-0 gap-2 lg:gap-5">
                                 <h2 className="text-balance text-xl leading-none sm:text-3xl lg:text-[3.1vw]">{product.name}</h2>
                                 <p className="font-mono text-sm lg:text-lg"><Price value={product.priceVnd} /></p>
-                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/75 lg:justify-between lg:border-t lg:border-white/20 lg:pt-4 lg:text-sm">
-                                    <span>{t(product.details[0])}</span>
-                                    <span className="font-mono tracking-wider"><span className="sr-only">{t("Kích cỡ")} </span>{product.sizes.join(" / ")}</span>
-                                </div>
+                                <p className="max-w-md text-pretty text-sm leading-relaxed text-white/70 lg:border-t lg:border-white/20 lg:pt-4 lg:text-base">{t(product.description)}</p>
                             </div>
                         </div>
                         <Link
