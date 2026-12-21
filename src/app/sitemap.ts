@@ -12,6 +12,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
         },
         ...[
             routes.shop,
+            routes.service,
+            routes.serviceCustomize,
             ...collections.map(collection => `/collections/${collection.slug}`),
             ...products.map(product => `/collections/${product.collectionSlug}/${product.slug}`),
         ].map(path => ({
