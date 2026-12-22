@@ -77,7 +77,12 @@ export default function Footer() {
                     <div>
                         <h3 className="mb-3 font-mono text-xs uppercase tracking-widest text-white/50">{t("Cửa hàng")} {siteConfig.address.locality}</h3>
                         <address className="text-base not-italic leading-relaxed text-white/75">
-                            {siteConfig.address.street}, {siteConfig.address.locality}
+                            {siteConfig.stores.map(store => (
+                                <p key={store.id} className="mb-3">
+                                    <span className="block text-sm font-semibold text-white">{store.name}</span>
+                                    {store.lines.join(", ")}
+                                </p>
+                            ))}
                             <a href={`tel:${siteConfig.phone}`} className="flex min-h-11 items-center transition-colors hover:text-white">
                                 {siteConfig.phone.replace(/^\+84/, "0")}
                             </a>
@@ -126,20 +131,7 @@ export default function Footer() {
             </div>
 
             <div className="mt-20 pt-10 border-grid-t flex flex-col md:flex-row items-center justify-between gap-4 font-mono text-xs uppercase text-gray-400">
-                <div className="flex flex-col md:flex-row gap-4 items-center">
-                    <p>© {new Date().getFullYear()} INNOIR Streetwear. All rights reserved.</p>
-                    <motion.a
-                        href="https://www.facebook.com/jeckyoh/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-white/60 hover:text-white transition-colors flex items-center gap-1 font-mono text-[8px] sm:text-[9px] tracking-widest uppercase"
-                        whileHover={{ scale: 1.05 }}
-                        animate={{ opacity: [0.6, 1, 0.6] }}
-                        transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
-                    >
-                        ⚡ Powered by Luc Doan
-                    </motion.a>
-                </div>
+                <p>© {new Date().getFullYear()} INNOIR Streetwear. All rights reserved.</p>
                 <div className="flex gap-6">
                     <span>Da Nang</span>
                     <span>Vietnam</span>

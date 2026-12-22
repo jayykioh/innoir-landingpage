@@ -30,8 +30,8 @@ export const siteConfig = {
     {
       id: "aura-compound",
       name: "AURA COMPOUND",
-      lines: ["54 Điện Biên Phủ", "Đà Nẵng"],
-      mapQuery: "54 Dien Bien Phu, Da Nang",
+      lines: ["Tầng 3, 46 Điện Biên Phủ", "Thanh Khê, Đà Nẵng"],
+      mapQuery: "46 Điện Biên Phủ, Thanh Khê, Đà Nẵng",
       // TODO: cập nhật giờ mở cửa & hình ảnh chi tiết sau khi user gửi
       hours: { opens: "09:00", closes: "21:00", label: "9:00 - 21:00" },
     },

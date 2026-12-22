@@ -32,7 +32,7 @@ const release = (artwork: Artwork | null) => artwork?.file && URL.revokeObjectUR
 function Step({ id, n, title, children }: { id: string; n: string; title: string; children: ReactNode }) {
     return (
         <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-28 border-b border-white/15 py-8">
-            <h2 id={`${id}-title`} className="flex items-baseline gap-3 text-lg font-bold uppercase tracking-wide md:text-xl">
+            <h2 id={`${id}-title`} className="flex items-baseline gap-3 font-sans! text-lg font-bold uppercase tracking-wide md:text-xl">
                 <span className="font-mono text-sm text-white/45">{n}</span>
                 <T text={title} />
             </h2>
@@ -185,8 +185,8 @@ export default function PrintingCustomizer() {
     return (
         <div className="mx-auto grid max-w-[1800px] gap-x-12 px-4 pt-28 pb-32 md:px-6 md:pt-36 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:pb-24">
             <div className="lg:sticky lg:top-24 lg:self-start">
-                <p className="font-mono text-xs uppercase tracking-[0.3em] text-white/45"><T text="Dịch vụ in theo yêu cầu" /></p>
-                <h1 className="mt-2 font-display text-5xl font-black uppercase md:text-7xl"><T text="Thiết kế áo" /></h1>
+                <p className="font-mono text-xs leading-6 uppercase tracking-[0.2em] text-white/65"><T text="Dịch vụ in theo yêu cầu" /></p>
+                <h1 className="mt-6 font-sans! text-5xl font-extrabold! leading-[1.22] tracking-normal! uppercase md:text-7xl"><T text="Thiết kế áo" /></h1>
 
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
                     <div role="radiogroup" aria-label={t("Mặt áo")} className="flex">

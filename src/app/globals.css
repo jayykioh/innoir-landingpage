@@ -44,6 +44,46 @@
     }
 }
 
+@keyframes community-zoom {
+    to { transform: scale(1.06); }
+}
+
+.community-pin {
+    display: block;
+    aspect-ratio: 1;
+    color: #ff792b;
+    border-radius: 50%;
+    background: radial-gradient(circle at 31% 24%, white 2%, #ffffff75 10%, transparent 36%),
+        radial-gradient(circle at 38% 32%, currentColor 28%, color-mix(in srgb, currentColor 55%, black) 72%, currentColor);
+    box-shadow: inset 0 -1px 2px #0006, 1px 2px 1px #0006, 4px 7px 5px #0006;
+}
+
+.community-pin::after {
+    content: "";
+    position: absolute;
+    inset: -23% 12% 41%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 22%, white 3%, #ffffff80 12%, transparent 40%),
+        radial-gradient(circle at 42% 38%, currentColor 35%, color-mix(in srgb, currentColor 60%, black) 80%);
+    box-shadow: inset 0 1px 1px #fff9, 0 2px 2px #0006;
+}
+
+/* A print on the photo wall. Its shadow deepens when it is lifted off. */
+.community-print {
+    background: #f3f0e7;
+    box-shadow: inset 0 0 0 0.5px #0002, 0 1px 2px #0007, 3px 7px 12px #0008;
+    transition: box-shadow 0.25s;
+    -webkit-touch-callout: none;
+}
+
+.community-print[data-held] {
+    box-shadow: inset 0 0 0 0.5px #0002, 0 2px 4px #0006, 14px 30px 34px #000b;
+}
+
+@keyframes line-up {
+    from { opacity: 0; transform: translateY(60%); }
+}
+
 @keyframes scroll-hint {
     0%, 100% { opacity: 0.12; transform: translateY(-4px); }
     55% { opacity: 0.65; transform: translateY(4px); }
@@ -73,10 +113,19 @@ h6 {
 }
 
 nav .font-display:lang(vi),
-#explore .font-display:lang(vi),
 #timeline .font-display:lang(vi),
+#people :is(h2, h3):lang(vi),
 #community h2:lang(vi) {
     font-family: var(--font-sans);
+}
+
+#explore:lang(vi) {
+    min-height: 40rem;
+}
+
+#explore nav .font-display:lang(vi) {
+    line-height: 1.24;
+    letter-spacing: -0.03em;
 }
 
 /* Custom Utilities for "Modern Swiss" Grid */

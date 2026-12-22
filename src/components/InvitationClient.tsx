@@ -280,20 +280,6 @@ export default function InvitationClient({ guestName, isVIP = false }: { guestNa
             {isAudioMuted ? 'UNMUTE SOUND' : 'MUTE SOUND'}
           </button>
         </div>
-
-        {/* Powered By Footer */}
-        <div className="absolute bottom-4 left-4 z-50">
-          <motion.a
-              href="https://www.facebook.com/jeckyoh/"
-              target="_blank"
-              className="text-white/60 hover:text-white transition-colors flex items-center gap-1 font-mono text-[8px] sm:text-[9px] tracking-widest uppercase"
-              whileHover={{ scale: 1.05 }}
-              animate={{ opacity: [0.6, 1, 0.6] }}
-              transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
-          >
-              ⚡ Powered by Luc Doan
-          </motion.a>
-        </div>
       </div>
     </AudioContext.Provider>
   );

@@ -123,11 +123,11 @@ const jsonLd = {
   "department": [
     {
       "@type": "ClothingStore",
-      "name": "AURA COMPOUND",
+      "name": siteConfig.stores[1].name,
       "address": {
         "@type": "PostalAddress",
-        "streetAddress": "54 Điện Biên Phủ",
-        "addressLocality": siteConfig.address.locality,
+        "streetAddress": siteConfig.stores[1].lines[0],
+        "addressLocality": siteConfig.stores[1].lines[1],
         "addressCountry": siteConfig.address.country
       }
     }
