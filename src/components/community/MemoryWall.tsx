@@ -196,12 +196,12 @@ export default function MemoryWall() {
 
     return (
         <section ref={root} className="overflow-hidden pt-4 pb-16 md:pb-24">
-            <div className="grid items-end gap-10 px-4 md:grid-cols-12 md:gap-6 md:px-6">
-                <h2 lang="en" data-lines className="text-[10vw] leading-none tracking-tighter md:col-span-8 md:text-[6.8vw]">
+            <div className="grid items-center gap-10 px-4 md:grid-cols-[2fr_1fr] md:gap-6 md:px-6 lg:grid-cols-[60vw_32.5vw] lg:items-start lg:gap-[1.25vw]">
+                <h2 lang="en" data-lines className="text-[10vw] leading-none tracking-tighter md:text-[6.8vw]">
                     <Lines lines={["A little piece", "of everyone."]} />
                 </h2>
-                <figure data-fade className="md:col-span-4 lg:col-span-3 lg:col-start-10">
-                    <Image src={POLAROID_WALL.src} alt={t("Bức tường ảnh polaroid ở cửa hàng INNOIR")} width={POLAROID_WALL.width} height={POLAROID_WALL.height} sizes="(min-width: 768px) 33vw, 100vw" className="h-auto w-full" />
+                <figure data-fade>
+                    <Image src={POLAROID_WALL.src} alt={t("Bức tường ảnh polaroid ở cửa hàng INNOIR")} width={POLAROID_WALL.width} height={POLAROID_WALL.height} sizes="(min-width: 768px) 33vw, 100vw" className="h-auto w-full lg:aspect-[13/6] lg:object-cover" />
                     <figcaption className="mt-3 text-sm leading-relaxed text-white/60">
                         <T text="Bức tường thật ở cửa hàng. Mỗi tấm là một người đã ghé qua." />
                     </figcaption>

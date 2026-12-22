@@ -3,47 +3,54 @@
 import { useMarket } from "@/components/Market";
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { POLAROID_WALL } from "@/data/community";
 import { cn } from "@/lib/utils";
 import { routes } from "@/lib/site";
 
 // Two tall photos frame four small ones on desktop.
 const PHOTOS = [
-    { src: "/photo/z7407913881371_72d0eee954bd1de0a03592f2afb7707b.jpg", tall: true },
-    { src: "/photo/z7407913851998_eee7d9c5aa0b25c3e89d05a6a2b05b37.jpg" },
-    { src: "/photo/z7407913834487_49735fe8bf1022a640133153d95902f2.jpg" },
-    { src: "/photo/z7407913921170_0306bd1a09442186f812b70fa487a719.jpg", tall: true },
-    { src: "/photo/z7407913875001_c6677f8077b8a45723d48d9deca40f57.jpg" },
-    { src: "/photo/z7407913827839_b50e0d2f2b634172de706c2b052aa6d7.jpg" },
+    { src: "/photo/community/innoir-45.jpg", tall: true },
+    { src: "/photo/community/innoir-28.jpg" },
+    { src: "/photo/community/innoir-29.jpg" },
+    { src: "/photo/community/innoir-30.jpg", tall: true },
+    { src: "/photo/community/innoir-87.jpg" },
+    { src: "/photo/community/innoir-90.jpg" },
 ];
 
 export default function Community() {
     const { t } = useMarket();
     return (
-        <section
-            className="border-grid-b flex flex-col gap-6 px-4 py-16 md:min-h-[100dvh] md:px-6 md:pt-24 md:pb-10"
-            id="community"
-        >
-            <h2 className="container mx-auto text-4xl text-white md:text-6xl">{t("Cộng đồng")}</h2>
-
-            <div className="container mx-auto grid h-[80dvh] grid-cols-2 grid-rows-3 gap-3 md:h-auto md:flex-1 md:grid-cols-4 md:grid-rows-2">
-                {PHOTOS.map(({ src, tall }) => (
-                    <div key={src} className={cn("group relative min-h-0 overflow-hidden bg-zinc-950", tall && "md:row-span-2")}>
-                        <Image
+        <section className="border-grid-b px-4 py-16 md:px-6 md:pt-24 md:pb-10" id="community">
+            <Link href={routes.community}
+                className="group/preview container mx-auto flex flex-col gap-7 text-white focus-visible:outline-2 focus-visible:outline-offset-4">
+                <div className="flex flex-wrap items-center justify-between gap-5">
+                    <div>
+                        <h2 className="text-4xl md:text-6xl">{t("Cộng đồng")}</h2>
+                        <p className="mt-3 max-w-xl text-base leading-relaxed text-white/70">{t("Khám phá bức tường ảnh và bản đồ quê hương của những người bạn từng ghé INNOIR.")}</p>
+                    </div>
+                    <span className="inline-flex items-center gap-5 bg-white px-5 py-4 text-sm font-bold text-black uppercase">
+                        {t("Xem cộng đồng")}
+                        <ArrowRight aria-hidden className="motion-safe:transition-transform motion-safe:group-hover/preview:translate-x-1" />
+                    </span>
+                </div>
+                <div aria-hidden="true" className="relative grid max-md:aspect-[8/9] grid-cols-2 grid-rows-3 gap-2 md:h-[clamp(22rem,32vw,44rem)] md:grid-cols-4 md:grid-rows-2 md:gap-3">
+                    {PHOTOS.map(({ src, tall }) => (
+                        <div key={src} className={cn("group relative min-h-0 overflow-hidden bg-zinc-950", tall && "md:row-span-2")}>
+                            <Image
                             src={src}
-                            alt={t("Khách ghé INNOIR Store, Đà Nẵng")}
+                            alt=""
                             fill
                             sizes="(min-width: 768px) 25vw, 50vw"
                             className="object-cover object-[50%_40%] transition duration-700 ease-out group-hover:scale-[1.03] motion-reduce:transition-none md:grayscale md:group-hover:grayscale-0"
                         />
-                    </div>
+                        </div>
                 ))}
-            </div>
-
-            <Link
-                href={routes.community}
-                className="mx-auto flex min-h-12 items-center rounded-full border border-white/20 px-8 font-mono text-sm tracking-widest text-white uppercase transition-colors duration-300 hover:border-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-            >
-                {t("Xem cộng đồng")}
+                    <div className="absolute top-1/3 left-1/2 w-[28%] md:top-1/2 -translate-1/2 -rotate-6 bg-[#faf9f4] p-[1%] pb-[3%] shadow-2xl motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover/preview:rotate-0 md:w-[14%] md:p-[0.55%] md:pb-[1.6%]">
+                        <Image {...POLAROID_WALL} alt="" sizes="(min-width: 768px) 14vw, 28vw" className="h-auto w-full" />
+                        <span className="community-pin absolute top-[4%] left-1/2 w-3 -translate-1/2 text-red-500 md:w-5" />
+                    </div>
+                </div>
             </Link>
         </section>
     );

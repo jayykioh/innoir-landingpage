@@ -33,7 +33,7 @@ const ScrollReveal: React.FC<ScrollRevealProps> = ({
 
     const splitText = useMemo(() => {
         const text = typeof children === 'string' ? children : '';
-        return text.split(/(\s+)/).map((word, index) => {
+        return text.split(/([^\S\u00a0]+)/).map((word, index) => {
             if (word.match(/^\s+$/)) return word;
             return (
                 <span className="inline-block word" key={index}>

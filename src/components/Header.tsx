@@ -17,7 +17,7 @@ const LEFT_LINKS = [
 ];
 
 const RIGHT_LINKS = [
-    { href: "/#community", label: "Cộng đồng" },
+    { href: routes.community, label: "Cộng đồng" },
     { href: "/#location", label: "Cửa hàng" },
     { href: "/#contact", label: "Liên hệ" },
 ];
