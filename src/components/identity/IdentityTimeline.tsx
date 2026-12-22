@@ -86,9 +86,17 @@ const MILESTONES: Milestone[] = [
             "Có người biết đến tụi mình qua một chiếc áo. Có người qua một người bạn. Có người chỉ đơn giản là ghé vào một ngày nào đó rồi trở thành một phần quen thuộc của nơi này.",
             "Và nếu mày đang đọc đến đây, có lẽ câu chuyện ấy cũng đã có thêm mày.",
         ],
-        image: {
-            side: "left",
-            photos: [{ src: "/photo/z7407913881371_72d0eee954bd1de0a03592f2afb7707b.jpg", alt: "Khách ghé INNOIR Store, Đà Nẵng" }],
+        gallery: {
+            label: "Khách ghé INNOIR Store, Đà Nẵng",
+            photos: [
+                { src: "/photo/identity/timeline/growing-18.jpg", ratio: "4/3" },
+                { src: "/photo/identity/timeline/growing-22.jpg", ratio: "3/4" },
+                { src: "/photo/identity/timeline/growing-27.jpg", ratio: "4/3" },
+                { src: "/photo/identity/timeline/growing-28.jpg", ratio: "4/3" },
+                { src: "/photo/identity/timeline/growing-29.jpg", ratio: "4/3" },
+                { src: "/photo/identity/timeline/growing-30.jpg", ratio: "3/4" },
+                { src: "/photo/identity/timeline/growing-45.jpg", ratio: "3/4" },
+            ],
         },
     },
 ];
