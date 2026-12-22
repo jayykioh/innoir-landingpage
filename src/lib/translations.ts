@@ -133,6 +133,7 @@ const copy: Record<string, [string, string, string, string, string]> = {
     "Địa chỉ": ["Address", "ที่อยู่", "주소", "住所", "Adresse"],
     "Giờ mở cửa": ["Opening hours", "เวลาเปิดทำการ", "영업시간", "営業時間", "Öffnungszeiten"],
     "Thứ 2 - Chủ nhật": ["Monday – Sunday", "จันทร์ – อาทิตย์", "월요일 – 일요일", "月曜 – 日曜", "Montag – Sonntag"],
+    "Điện thoại": ["Phone", "โทรศัพท์", "전화", "電話", "Telefon"],
     "Xem bản đồ": ["View map", "ดูแผนที่", "지도 보기", "地図を見る", "Karte ansehen"],
     "Đang mở cửa": ["Open now", "เปิดอยู่", "영업 중", "営業中", "Jetzt geöffnet"],
     "Đã đóng cửa": ["Closed", "ปิดอยู่", "영업 종료", "営業時間外", "Geschlossen"],

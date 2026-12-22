@@ -4,7 +4,7 @@ import { useMarket } from "@/components/Market";
 import { Facebook, MessageCircle, AtSign, Instagram } from "lucide-react";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { routes, siteConfig } from "@/lib/site";
+import { phoneHref, routes, siteConfig } from "@/lib/site";
 
 const COLUMNS = [
     {
@@ -80,12 +80,12 @@ export default function Footer() {
                             {siteConfig.stores.map(store => (
                                 <p key={store.id} className="mb-3">
                                     <span className="block text-sm font-semibold text-white">{store.name}</span>
-                                    {store.lines.join(", ")}
+                                    <a href={store.mapUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">{store.lines.join(", ")}</a>
+                                    {store.phones.map(phone => (
+                                        <a key={phone} href={phoneHref(phone)} className="flex min-h-11 items-center transition-colors hover:text-white">{phone}</a>
+                                    ))}
                                 </p>
                             ))}
-                            <a href={`tel:${siteConfig.phone}`} className="flex min-h-11 items-center transition-colors hover:text-white">
-                                {siteConfig.phone.replace(/^\+84/, "0")}
-                            </a>
                         </address>
                     </div>
                 </nav>

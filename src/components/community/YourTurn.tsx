@@ -1,11 +1,15 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
+import { Patrick_Hand } from "next/font/google";
 import { useRef } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { T, useMarket } from "@/components/Market";
 import { siteConfig } from "@/lib/site";
 import { Lines, useReveal } from "./motion";
+
+const hand = Patrick_Hand({ subsets: ["latin", "vietnamese"], weight: "400", display: "swap" });
 
 const cta = "group flex min-h-16 flex-1 items-center justify-between gap-6 border border-black px-6 font-display text-lg font-bold uppercase transition-colors hover:bg-black hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black md:min-h-20 md:text-xl";
 
@@ -20,10 +24,13 @@ export default function YourTurn() {
             </h2>
 
             <div className="mt-16 grid gap-14 md:mt-28 md:grid-cols-12 md:gap-6">
-                {/* The empty polaroid is the point: this slot is the visitor's. */}
-                <div data-fade aria-hidden="true" className="ml-2 w-44 rotate-[-4deg] self-start border border-black/70 p-3 pb-12 md:col-span-3 md:w-56">
-                    <div className="aspect-[3/4] border border-dashed border-black/40" />
-                </div>
+                <figure data-fade className="w-[85%] max-w-[27rem] -rotate-4 place-self-center border border-black/10 bg-[#faf9f4] p-[4%] pb-0 shadow-[0_3px_6px_#0002,0_18px_36px_-12px_#0004] md:col-span-4 md:w-[90%]">
+                    <Image src="/photo/community/silhouette.jpg" alt="" width={2000} height={1125} sizes="(min-width: 1536px) 400px, (min-width: 768px) 28vw, 80vw" className="aspect-square w-full object-cover object-[68%_center]" />
+                    <figcaption className={`${hand.className} flex items-center justify-between py-[5%] text-[clamp(1.4rem,2.3vw,2.25rem)] leading-none text-[#19355b]`}>
+                        <span lang="en" className="-rotate-2">Your turn!</span>
+                        <span className="text-[0.6em] text-black/55">Đà Nẵng</span>
+                    </figcaption>
+                </figure>
                 <div className="md:col-span-8 md:col-start-5">
                     <p data-fade className="text-2xl leading-snug font-semibold text-balance md:text-4xl"><T text="Vẫn còn một chỗ trống dành cho bạn." /></p>
                     <p data-fade className="mt-6 max-w-xl text-base leading-relaxed text-pretty text-black/70 md:text-lg">
@@ -34,9 +41,9 @@ export default function YourTurn() {
                         <Link href="/#location" className={cta}>Find our store <ArrowUpRight aria-hidden="true" /></Link>
                     </div>
                     <ul className="mt-12 grid gap-8 border-t border-black/20 pt-6 sm:grid-cols-2">
-                        {siteConfig.stores.map(({ id, name, lines, mapQuery, hours }) => (
+                        {siteConfig.stores.map(({ id, name, lines, mapUrl, hours }) => (
                             <li key={id}>
-                                <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`} target="_blank" rel="noopener noreferrer" aria-label={`${name}, ${lines.join(", ")}. ${t("Xem bản đồ")}`} className="group block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black">
+                                <a href={mapUrl} target="_blank" rel="noopener noreferrer" aria-label={`${name}, ${lines.join(", ")}. ${t("Xem bản đồ")}`} className="group block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black">
                                     <span className="font-display font-bold uppercase underline-offset-4 group-hover:underline">{name}</span>
                                     <span className="mt-2 block text-sm leading-relaxed text-black/70">{lines.map((line) => <span key={line} className="block">{line}</span>)}{hours.label}</span>
                                 </a>

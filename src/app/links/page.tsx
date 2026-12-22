@@ -41,8 +41,13 @@ export default function LinksPage() {
             icon: <MessageCircle className="w-5 h-5 md:w-6 md:h-6" />,
         },
         {
-            title: "Google Map",
+            title: "Google Maps · INNOIR Store",
             url: "https://maps.app.goo.gl/GijCwpP4dNqHCPQY9",
+            icon: <MapPin className="w-5 h-5 md:w-6 md:h-6" />,
+        },
+        {
+            title: "Google Maps · AURA Compound",
+            url: siteConfig.stores[1].mapUrl,
             icon: <MapPin className="w-5 h-5 md:w-6 md:h-6" />,
         },
         {
