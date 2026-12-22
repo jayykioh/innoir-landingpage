@@ -6,6 +6,7 @@ const copy: Record<string, [string, string, string, string, string]> = {
     "Theo múi giờ và ngôn ngữ thiết bị": ["Based on device time zone and language", "ตามเขตเวลาและภาษาของอุปกรณ์", "기기 시간대 및 언어 기준", "端末の時間帯と言語に基づく", "Nach Zeitzone und Gerätesprache"],
     "Giá quy đổi tham khảo": ["Estimated prices", "ราคาโดยประมาณ", "예상 환산 가격", "参考換算価格", "Ungefähre Preise"],
     "Mua sắm": ["Shop", "ช้อป", "쇼핑", "ショップ", "Shop"],
+    "In theo yêu cầu": ["Custom Print", "สกรีนตามสั่ง", "커스텀 프린트", "オーダープリント", "Druck nach Wunsch"],
     "Thương hiệu": ["Identity", "แบรนด์", "브랜드", "ブランド", "Marke"],
     "Cộng đồng": ["Community", "ชุมชน", "커뮤니티", "コミュニティ", "Community"],
     "Cửa hàng": ["Store", "ร้านค้า", "매장", "店舗", "Filiale"],

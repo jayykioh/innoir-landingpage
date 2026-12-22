@@ -1,18 +1,34 @@
 "use client";
 
 import { T, useMarket } from "@/components/Market";
+import { siteConfig } from "@/lib/site";
 import { motion } from "framer-motion";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+
+function toMinutes(time: string) {
+    const [hours, minutes] = time.split(":").map(Number);
+    return hours * 60 + minutes;
+}
+
+function isOpenInVietnam(opens: string, closes: string) {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Ho_Chi_Minh",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+    }).formatToParts(new Date());
+    const hour = Number(parts.find(p => p.type === "hour")?.value ?? 0);
+    const minute = Number(parts.find(p => p.type === "minute")?.value ?? 0);
+    const current = (hour % 24) * 60 + minute;
+    return current >= toMinutes(opens) && current < toMinutes(closes);
+}
 
 export default function Location() {
     const { t } = useMarket();
     const mapRef = useRef<HTMLDivElement | null>(null);
+    const [activeStoreId, setActiveStoreId] = useState<string>(siteConfig.stores[0].id);
 
-    const location = {
-        title: 'INNOIR STORE',
-        lines: ['D13 An Thuong 34', 'Son Tra, Da Nang'],
-        coords: { lat: 16.04956116858136, lng: 108.24435253779995 }
-    };
+    const location = siteConfig.stores.find(store => store.id === activeStoreId) ?? siteConfig.stores[0];
 
     return (
         <section className="relative w-full bg-background text-white border-grid-b" id="location">
@@ -31,11 +47,31 @@ export default function Location() {
                                 <p className="font-sans text-xs uppercase tracking-[0.3em] text-white/50 mb-8">
                                     <T text="Ghé shop" />
                                 </p>
-                                <h2 className="text-5xl md:text-4xl lg:text-6xl font-display font-bold uppercase tracking-tighter mb-8 leading-[0.9]">
-                                    INNOIR<br />STORE
+                                <h2 className="text-5xl md:text-4xl lg:text-6xl font-display font-bold uppercase tracking-tighter mb-6 leading-[0.9]">
+                                    {location.name.split(" ").map((word, idx) => (
+                                        <span key={idx} className="block">{word}</span>
+                                    ))}
                                 </h2>
 
-                                <div className="font-sans text-sm text-gray-400 w-full mt-8">
+                                {/* Store selector */}
+                                <div className="flex flex-wrap gap-2 mb-8" role="group" aria-label={t("Chọn cửa hàng")}>
+                                    {siteConfig.stores.map(store => {
+                                        const isActive = store.id === location.id;
+                                        return (
+                                            <button
+                                                key={store.id}
+                                                type="button"
+                                                aria-pressed={isActive}
+                                                onClick={() => setActiveStoreId(store.id)}
+                                                className={`cursor-pointer rounded-full border px-4 py-1.5 text-[10px] md:text-xs font-bold uppercase tracking-wider transition-colors ${isActive ? "border-white bg-white text-black" : "border-white/15 bg-white/5 text-white/70 hover:border-white/40 hover:text-white"}`}
+                                            >
+                                                {store.name}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+
+                                <div className="font-sans text-sm text-gray-400 w-full">
                                     {/* Address and Hours in 2 columns */}
                                     <div className="grid grid-cols-2 gap-4 md:gap-8 w-full">
                                         <div className="flex flex-col gap-1">
@@ -50,20 +86,21 @@ export default function Location() {
                                         <div className="flex flex-col gap-1">
                                             <span className="text-white uppercase tracking-wider text-[10px] md:text-xs mb-1 font-bold"><T text="Giờ mở cửa" /></span>
                                             <p><T text="Thứ 2 - Chủ nhật" /></p>
-                                            <p>9:00 - 21:00</p>
+                                            <p>{location.hours.label}</p>
                                         </div>
                                     </div>
 
                                     {/* Buttons on the same row */}
                                     <div className="mt-8 flex flex-row items-center gap-2 flex-wrap">
-                                        <LiveStatus />
+                                        <LiveStatus opens={location.hours.opens} closes={location.hours.closes} />
                                         <button
+                                            type="button"
                                             onClick={() => {
                                                 if (mapRef.current) {
                                                     mapRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
                                                 }
                                             }}
-                                            className="inline-flex items-center justify-center gap-3 px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] md:text-xs font-bold uppercase tracking-wider transition-colors"
+                                            className="cursor-pointer inline-flex items-center justify-center gap-3 px-4 py-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] md:text-xs font-bold uppercase tracking-wider transition-colors"
                                         >
                                             <T text="Xem bản đồ" />
                                         </button>
@@ -74,10 +111,11 @@ export default function Location() {
                     </div>
 
                     {/* Right: Map */}
-                    <div ref={mapRef} className="md:col-span-2 relative h-125 md:h-150 w-full rounded-2xl overflow-hidden grayscale invert hover:grayscale-0 hover:invert-0 transition-all duration-700 ease-in-out border border-white/10">
+                    <div ref={mapRef} className="group md:col-span-2 relative h-125 md:h-150 w-full rounded-2xl overflow-hidden grayscale invert hover:grayscale-0 hover:invert-0 transition-all duration-700 ease-in-out border border-white/10">
                         <iframe
-                            src={`https://maps.google.com/maps?q=${encodeURIComponent(location.lines.join(", "))}&t=&z=17&ie=UTF8&iwloc=&output=embed`}
-                            title={t("Bản đồ đến INNOIR Store")}
+                            key={location.id}
+                            src={`https://maps.google.com/maps?q=${encodeURIComponent(location.mapQuery)}&t=&z=17&ie=UTF8&iwloc=&output=embed`}
+                            title={`${t("Bản đồ đến")} ${location.name}`}
                             className="absolute inset-0 w-full h-full border-0"
                             loading="lazy"
                             allowFullScreen
@@ -92,9 +130,17 @@ export default function Location() {
     );
 }
 
-function LiveStatus() {
-    // Forced Open Status as requested
-    const isOpen = true;
+function LiveStatus({ opens, closes }: { opens: string; closes: string }) {
+    const [isOpen, setIsOpen] = useState<boolean | null>(null);
+
+    useEffect(() => {
+        const update = () => setIsOpen(isOpenInVietnam(opens, closes));
+        update();
+        const timer = window.setInterval(update, 60_000);
+        return () => window.clearInterval(timer);
+    }, [opens, closes]);
+
+    if (isOpen === null) return null;
 
     return (
         <div className="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-white/5 border border-white/10 backdrop-blur-sm">

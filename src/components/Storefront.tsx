@@ -3,20 +3,19 @@
 import { useState } from "react";
 import { T } from "@/components/Market";
 import ProductCard from "@/components/collections/ProductCard";
-import { products } from "@/data/collections";
+import { collections, products } from "@/data/collections";
 
 const PAGE = 10;
 
 const TABS = [
-    { label: "Tất cả", tag: null },
-    { label: "Áo trắng", tag: "white" },
-    { label: "Áo đen", tag: "black" },
-] as const;
+    { label: "Tất cả", collection: null as string | null },
+    ...collections.map(c => ({ label: `COLLECTION ${c.title.toUpperCase()}`, collection: c.slug as string | null })),
+];
 
 export default function Storefront() {
-    const [tab, setTab] = useState<(typeof TABS)[number]["tag"]>(null);
+    const [tab, setTab] = useState<string | null>(null);
     const [shown, setShown] = useState(PAGE);
-    const visible = tab ? products.filter(product => product.tags.includes(tab)) : products;
+    const visible = tab ? products.filter(product => product.collectionSlug === tab) : products;
 
     return (
         <section id="shop" className="border-grid-b px-4 pb-14 pt-16 md:px-[3vw] md:pb-20 md:pt-20">
@@ -26,13 +25,13 @@ export default function Storefront() {
                         <T text="Hàng mới" />
                     </h2>
                     <div className="flex flex-wrap gap-x-8 gap-y-1 md:gap-x-12" role="group">
-                        {TABS.map(({ label, tag }) => (
+                        {TABS.map(({ label, collection }) => (
                             <button
                                 key={label}
                                 type="button"
-                                aria-pressed={tab === tag}
-                                onClick={() => { setTab(tag); setShown(PAGE); }}
-                                className={`min-h-11 cursor-pointer text-lg transition-colors md:text-2xl ${tab === tag ? "text-white" : "text-white/45 hover:text-white/80"}`}
+                                aria-pressed={tab === collection}
+                                onClick={() => { setTab(collection); setShown(PAGE); }}
+                                className={`min-h-11 cursor-pointer text-lg transition-colors md:text-2xl ${tab === collection ? "text-white" : "text-white/45 hover:text-white/80"}`}
                             >
                                 <T text={label} />
                             </button>

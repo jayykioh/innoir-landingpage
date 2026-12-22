@@ -14,6 +14,28 @@ export const siteConfig = {
     latitude: 16.049561,
     longitude: 108.244352,
   },
+  hours: {
+    opens: "09:00",
+    closes: "21:00",
+    label: "9:00 - 21:00",
+  },
+  stores: [
+    {
+      id: "innoir-store",
+      name: "INNOIR STORE",
+      lines: ["D13 An Thuong 34", "Ngu Hanh Son, Da Nang"],
+      mapQuery: "D13 An Thuong 34, Ngu Hanh Son, Da Nang",
+      hours: { opens: "09:00", closes: "21:00", label: "9:00 - 21:00" },
+    },
+    {
+      id: "aura-compound",
+      name: "AURA COMPOUND",
+      lines: ["54 Điện Biên Phủ", "Đà Nẵng"],
+      mapQuery: "54 Dien Bien Phu, Da Nang",
+      // TODO: cập nhật giờ mở cửa & hình ảnh chi tiết sau khi user gửi
+      hours: { opens: "09:00", closes: "21:00", label: "9:00 - 21:00" },
+    },
+  ],
   phone: "+84328244990",
   social: {
     instagram: {
@@ -32,7 +54,7 @@ export const siteConfig = {
     },
     whatsapp: {
       label: "WhatsApp",
-      url: "https://wa.me/8485229345",
+      url: "https://wa.me/84328244990",
     },
   },
   ogImage: "/photo/logo.png",

@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 const LEFT_LINKS = [
     { href: routes.shop, label: "Mua sắm" },
     { href: routes.identity, label: "Thương hiệu" },
+    { href: routes.service, label: "In theo yêu cầu" },
 ];
 
 const RIGHT_LINKS = [

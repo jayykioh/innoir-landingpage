@@ -116,8 +116,20 @@ const jsonLd = {
         "Saturday",
         "Sunday"
       ],
-      "opens": "18:00",
-      "closes": "23:00"
+      "opens": siteConfig.hours.opens,
+      "closes": siteConfig.hours.closes
+    }
+  ],
+  "department": [
+    {
+      "@type": "ClothingStore",
+      "name": "AURA COMPOUND",
+      "address": {
+        "@type": "PostalAddress",
+        "streetAddress": "54 Điện Biên Phủ",
+        "addressLocality": siteConfig.address.locality,
+        "addressCountry": siteConfig.address.country
+      }
     }
   ],
   "sameAs": socialProfileUrls
