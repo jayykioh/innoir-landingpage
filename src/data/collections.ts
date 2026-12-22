@@ -113,7 +113,7 @@ export const products: CollectionProduct[] = [
         details: ["Mặt trước: logo INNOIR", "Mặt sau: collage rapper", "Thiết kế tại Đà Nẵng"],
         sizes: ["S", "M", "L", "XL"],
         status: "available",
-        tags: ["tee", "black", "graphic"],
+        tags: ["tee", "brown", "graphic"],
         createdAt: "2026-12-18",
     },
     {

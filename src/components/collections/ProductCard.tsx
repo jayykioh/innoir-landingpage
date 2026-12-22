@@ -12,6 +12,11 @@ type ProductCardProps = {
 export default function ProductCard({ product, priority = false }: ProductCardProps) {
     const photo = outfits.find(outfit => outfit.topSlug === product.slug)?.topImage;
     const dark = product.tags.includes("white");
+    const swatchColor = dark
+        ? "bg-white"
+        : product.tags.includes("brown")
+            ? "bg-[#4b3126]"
+            : "bg-[#111]";
     // images[1] is the back cut-out; hover/focus swaps to it.
     const back = photo ? product.images[1] : undefined;
 
@@ -50,7 +55,7 @@ export default function ProductCard({ product, priority = false }: ProductCardPr
             <p className="mt-1.5 text-sm font-medium text-white md:text-base"><Price value={product.priceVnd} /></p>
             <span
                 aria-hidden="true"
-                className={`mt-2.5 block size-5 rounded-full border-2 ring-1 ring-white/40 ${dark ? "border-black bg-white" : "border-black bg-[#111]"}`}
+                className={`mt-2.5 block size-5 rounded-full border-2 border-black ring-1 ring-white/40 ${swatchColor}`}
             />
         </Link>
     );

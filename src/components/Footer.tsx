@@ -127,10 +127,11 @@ export default function Footer() {
 
             <div className="mt-20 pt-10 border-grid-t flex flex-col md:flex-row items-center justify-between gap-4 font-mono text-xs uppercase text-gray-400">
                 <div className="flex flex-col md:flex-row gap-4 items-center">
-                    <p>© 2025 INNOIR Streetwear. All rights reserved.</p>
+                    <p>© {new Date().getFullYear()} INNOIR Streetwear. All rights reserved.</p>
                     <motion.a
                         href="https://www.facebook.com/jeckyoh/"
                         target="_blank"
+                        rel="noopener noreferrer"
                         className="text-white/60 hover:text-white transition-colors flex items-center gap-1 font-mono text-[8px] sm:text-[9px] tracking-widest uppercase"
                         whileHover={{ scale: 1.05 }}
                         animate={{ opacity: [0.6, 1, 0.6] }}
