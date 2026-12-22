@@ -1,11 +1,11 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { placements, VIEWBOX, type Garment, type GarmentColor, type Side } from "@/data/printing";
+import { placements, VIEWBOX, type Garment, type GarmentColor, type Ground, type Side } from "@/data/printing";
 import { artworkBox, clampTransform, type Transform } from "@/lib/printing/geometry";
 
 // file is set for a customer upload (its object URL must be revoked); pet catalogue designs have none.
-export type Artwork = { url: string; name: string; width: number; height: number; file?: File };
+export type Artwork = { url: string; name: string; width: number; height: number; file?: File; /** Backdrop a catalogue design reads on. */ ground?: Ground };
 export type SideState = { artwork: Artwork | null; placementId: string; transform: Transform };
 
 type Props = {

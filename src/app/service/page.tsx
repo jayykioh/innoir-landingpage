@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Price, T } from "@/components/Market";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import { CatalogueCover, CatalogueProvider, CatalogueSection } from "@/components/service/catalogue/CatalogueLauncher";
 import { policy, pricing } from "@/data/printing";
 import { routes, siteConfig } from "@/lib/site";
 
@@ -27,6 +28,7 @@ export default function ServicePage() {
     return (
         <main className="min-h-screen bg-black text-white selection:bg-white selection:text-black">
             <Header />
+            <CatalogueProvider>
             <section className="mx-auto grid max-w-[1680px] gap-16 px-5 pt-32 pb-24 md:px-10 md:pt-40 lg:grid-cols-2 lg:gap-[6vw]">
                 <div>
                     <p className="font-mono text-xs leading-6 uppercase tracking-[0.2em] text-white/65"><T text="Dịch vụ in theo yêu cầu" /></p>
@@ -49,30 +51,41 @@ export default function ServicePage() {
                     </div>
                 </div>
                 <div className="min-w-0">
-                    <div className="relative aspect-video overflow-hidden border border-white/15 bg-zinc-950">
-                        {video ? (
-                            <video
-                                controls
-                                playsInline
-                                preload="metadata"
-                                poster={photo ? "/service/printing.jpg" : undefined}
-                                src="/service/printing.mp4"
-                                aria-label="In PET tại INNOIR"
-                                className="size-full object-contain"
-                            />
-                        ) : photo && (
-                            <Image src="/service/printing.jpg" alt="In PET tại INNOIR" fill sizes="(min-width: 1024px) 45vw, 100vw" className="object-contain" />
-                        )}
-                    </div>
-                    <h2 className="mt-10 font-sans! text-2xl leading-snug font-bold tracking-normal! normal-case! md:text-3xl">
-                        <T text="“Năm phút nữa tới.”" />
-                    </h2>
-                    <div className="mt-5 max-w-prose space-y-5 text-base leading-8 text-pretty text-white/75 md:text-lg">
-                        <p><T text="Hội bạn nào cũng có một đứa nhắn câu đó lúc còn chưa ra khỏi nhà. Thử in nguyên dòng tin nhắn ấy lên lưng áo, mặc đi gặp cả nhóm xem ai cười đầu tiên." /></p>
-                        <p><T text="Ở INNOIR, tụi mình có máy in PET riêng. Bạn gửi thiết kế, chọn kích thước và vị trí in. Tụi mình in mẫu lên màng PET, canh cho ngay ngắn rồi ép nhiệt lên áo. Lần này nhớ tới đúng giờ nha." /></p>
+                    <CatalogueCover />
+                </div>
+            </section>
+            <CatalogueSection />
+            <section className="border-t border-white/15">
+                <div className={`mx-auto grid max-w-[1680px] gap-12 px-5 py-20 md:px-10 md:py-28 lg:gap-[6vw] ${video || photo ? "lg:grid-cols-2" : ""}`}>
+                    {(video || photo) && (
+                        <div className="relative aspect-video overflow-hidden border border-white/15 bg-zinc-950">
+                            {video ? (
+                                <video
+                                    controls
+                                    playsInline
+                                    preload="metadata"
+                                    poster={photo ? "/service/printing.jpg" : undefined}
+                                    src="/service/printing.mp4"
+                                    aria-label="In PET tại INNOIR"
+                                    className="size-full object-contain"
+                                />
+                            ) : photo && (
+                                <Image src="/service/printing.jpg" alt="In PET tại INNOIR" fill sizes="(min-width: 1024px) 45vw, 100vw" className="object-contain" />
+                            )}
+                        </div>
+                    )}
+                    <div>
+                        <h2 className="font-sans! text-2xl leading-snug font-bold tracking-normal! normal-case! md:text-3xl">
+                            <T text="“Năm phút nữa tới.”" />
+                        </h2>
+                        <div className="mt-5 max-w-prose space-y-5 text-base leading-8 text-pretty text-white/75 md:text-lg">
+                            <p><T text="Hội bạn nào cũng có một đứa nhắn câu đó lúc còn chưa ra khỏi nhà. Thử in nguyên dòng tin nhắn ấy lên lưng áo, mặc đi gặp cả nhóm xem ai cười đầu tiên." /></p>
+                            <p><T text="Ở INNOIR, tụi mình có máy in PET riêng. Bạn gửi thiết kế, chọn kích thước và vị trí in. Tụi mình in mẫu lên màng PET, canh cho ngay ngắn rồi ép nhiệt lên áo. Lần này nhớ tới đúng giờ nha." /></p>
+                        </div>
                     </div>
                 </div>
             </section>
+            </CatalogueProvider>
             <Footer />
         </main>
     );

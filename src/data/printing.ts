@@ -115,8 +115,68 @@ export const policy = {
     rush: "Cần lấy gấp hơn? Shop nhận in gấp với phụ thu, báo cụ thể khi xác nhận đơn.",
 };
 
-/**
- * Ready-made pet designs available at the shop. Add images under public/service/pets/, e.g.
- * { id: "corgi", name: "Corgi", image: "/service/pets/corgi.png" }. Transparent PNG works best.
- */
-export const petDesigns: { id: string; name: string; image: string }[] = [];
+/** Paper or tee colour the artwork reads on: dark for white lettering, light for black lettering. */
+export type Ground = "light" | "dark";
+
+/** One printable version. Paths are web previews made by `npm run catalog`; the masters stay with INNOIR. */
+export type Print = {
+    /** Code the customer sends to the shop. */
+    id: string;
+    ground: Ground;
+    front: string;
+    back?: string;
+    /** Picture of the finished tee. Shown in the catalogue, never offered as artwork. */
+    mockup?: string;
+};
+
+export type PetDesign = Print & {
+    name: string;
+    collection: string;
+    /** Page composition in the catalogue. */
+    layout: "plate" | "full" | "type";
+    /** Side shown large on the left page. Default: front. */
+    lead?: Side;
+    variants?: Print[];
+};
+
+const art = (file: string) => `/printing/catalog/${file}.webp`;
+
+/** The catalogue, in page order. Each design fills one spread. */
+export const petDesigns: PetDesign[] = [
+    { id: "PET-001", name: "ADU", collection: "INNOIR", layout: "plate", ground: "light", front: art("pet-001-front"), back: art("pet-001-back"), mockup: art("pet-001-mockup") },
+    { id: "PET-002", name: "ALL RAPPER", collection: "INNOIR", layout: "full", lead: "back", ground: "dark", front: art("pet-002-front"), back: art("pet-002-back"), mockup: art("pet-002-mockup") },
+    { id: "PET-003", name: "ARACBICIN", collection: "INNOIR", layout: "type", ground: "light", front: art("pet-003-front"), mockup: art("pet-003-mockup") },
+    { id: "PET-004", name: "CTRL + ALT", collection: "INNOIR", layout: "full", ground: "light", front: art("pet-004-front"), mockup: art("pet-004-mockup") },
+    {
+        id: "PET-005", name: "DEVIL", collection: "INNOIR", layout: "type", ground: "dark", front: art("pet-005-front"), mockup: art("pet-005-mockup"),
+        variants: [{ id: "PET-005-B", ground: "dark", front: art("pet-005-b-front"), back: art("pet-005-b-back"), mockup: art("pet-005-b-mockup") }],
+    },
+    { id: "PET-006", name: "DON'T LOOK BACK IN ANGER", collection: "INNOIR", layout: "plate", ground: "dark", front: art("pet-006-front"), back: art("pet-006-back"), mockup: art("pet-006-mockup") },
+    { id: "PET-007", name: "HAVE FUN INNOIR", collection: "INNOIR", layout: "plate", ground: "light", front: art("pet-007-front"), back: art("pet-007-back"), mockup: art("pet-007-mockup") },
+    { id: "PET-008", name: "I LOVE DANANG", collection: "INNOIR", layout: "full", ground: "light", front: art("pet-008-front"), mockup: art("pet-008-mockup") },
+    { id: "PET-009", name: "I LOVE WOMEN", collection: "INNOIR", layout: "plate", ground: "light", front: art("pet-009-front"), back: art("pet-009-back"), mockup: art("pet-009-mockup") },
+    { id: "PET-010", name: "INNER CHILD", collection: "INNOIR", layout: "type", ground: "dark", front: art("pet-010-front"), mockup: art("pet-010-mockup") },
+    { id: "PET-011", name: "INNOIR MOTION", collection: "INNOIR", layout: "full", lead: "back", ground: "light", front: art("pet-011-front"), back: art("pet-011-back"), mockup: art("pet-011-mockup") },
+    { id: "PET-012", name: "LAMBOIN", collection: "INNOIR", layout: "type", ground: "light", front: art("pet-012-front"), back: art("pet-012-back"), mockup: art("pet-012-mockup") },
+    {
+        id: "PET-013", name: "PORSCHE", collection: "INNOIR", layout: "full", ground: "dark", front: art("pet-013-front"), mockup: art("pet-013-mockup"),
+        variants: [{ id: "PET-013-B", ground: "light", front: art("pet-013-b-front"), mockup: art("pet-013-b-mockup") }],
+    },
+    { id: "PET-014", name: "SKELETON", collection: "INNOIR", layout: "full", ground: "dark", front: art("pet-014-front"), back: art("pet-014-back"), mockup: art("pet-014-mockup") },
+    { id: "PET-015", name: "STREET AIM", collection: "INNOIR", layout: "full", ground: "light", front: art("pet-015-front"), mockup: art("pet-015-mockup") },
+];
+
+/** Small preview of a catalogue picture. */
+export const thumb = (src: string) => src.replace(".webp", "-sm.webp");
+
+export type PickSide = Side | "both";
+/** What the customer chose: a print code and which of its sides. */
+export type Pick = { id: string; side: PickSide };
+
+/** The print with this code, or undefined for an unknown one. Codes arrive from the address bar. */
+export function findPrint(id: string): (Print & { name: string }) | undefined {
+    for (const design of petDesigns) {
+        const print = [design, ...(design.variants ?? [])].find(item => item.id === id);
+        if (print) return { ...print, name: design.name };
+    }
+}

@@ -148,3 +148,86 @@ nav .font-display:lang(vi),
 .border-grid-r {
     border-right: 1px solid rgba(255, 255, 255, 0.1);
 }
+
+/* Print catalogue on /service */
+@keyframes catalogue-in {
+    from { opacity: 0; }
+}
+
+@keyframes catalogue-sheet {
+    from { opacity: 0; transform: translateY(24px); }
+}
+
+/* The closed book: a real box, so its paper edge shows as it turns. */
+.print-book {
+    --thick: 34px;
+    position: relative;
+    width: min(52%, 350px);
+    aspect-ratio: 1000 / 1300;
+    transform-style: preserve-3d;
+    transform: rotateX(14deg) rotateY(-27deg) rotateZ(3deg);
+    transition: transform 0.9s cubic-bezier(0.2, 0.75, 0.2, 1);
+}
+
+.print-book > * {
+    position: absolute;
+    backface-visibility: hidden;
+}
+
+.print-book > :is(.board, .cover) {
+    inset: 0;
+    background: #141414;
+}
+
+.print-book > .board { transform: translateZ(calc(var(--thick) / -2)); box-shadow: 0 0 0 1px #000; }
+
+.print-book > .leaf {
+    inset: 1.2% 1.6% 1.2% 0;
+    transform: translateZ(calc(var(--thick) / 2 - 3px));
+    background: linear-gradient(90deg, #0009, #0000 22%), #ece6d8;
+}
+
+.print-book > .fore {
+    top: 1.2%;
+    bottom: 1.2%;
+    right: 1.6%;
+    width: calc(var(--thick) - 4px);
+    transform-origin: 100% 50%;
+    transform: translateZ(calc(var(--thick) / -2 + 1px)) rotateY(90deg);
+    background: repeating-linear-gradient(90deg, #efe8d8 0 1.5px, #b9ad94 1.5px 2.5px);
+}
+
+.print-book > .tail {
+    left: 0;
+    right: 1.6%;
+    bottom: 1.2%;
+    height: calc(var(--thick) - 4px);
+    transform-origin: 50% 100%;
+    transform: translateZ(calc(var(--thick) / -2 + 1px)) rotateX(-90deg);
+    background: repeating-linear-gradient(0deg, #cfc5b0 0 1.5px, #94896f 1.5px 2.5px);
+}
+
+.print-book > .cover {
+    backface-visibility: visible;
+    transform-origin: 0 50%;
+    transform: translateZ(calc(var(--thick) / 2));
+    transition: transform 0.9s cubic-bezier(0.2, 0.75, 0.2, 1);
+    box-shadow: 1px 1px 0 #2c2c2c, 2px 2px 0 #0a0a0a;
+}
+
+.print-book > .ground {
+    inset: 4% -8% -9% -2%;
+    transform: translateZ(calc(var(--thick) / -2 - 30px));
+    background: #000;
+    filter: blur(26px);
+    opacity: 0.85;
+}
+
+@media (hover: hover) {
+    :is(:hover, :focus-visible) > .print-stage > .print-book { transform: rotateX(12deg) rotateY(-20deg) rotateZ(2deg); }
+    :is(:hover, :focus-visible) > .print-stage > .print-book > .cover { transform: translateZ(calc(var(--thick) / 2)) rotateY(-24deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .print-book, .print-book > .cover { transition: none; }
+}

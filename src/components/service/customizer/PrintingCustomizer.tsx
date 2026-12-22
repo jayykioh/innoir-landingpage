@@ -1,13 +1,16 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Price, T, useMarket } from "@/components/Market";
-import { garments, MAX_PER_SIZE, petDesigns, placements, policy, pricing, upload, type PriceRange, type Side } from "@/data/printing";
+import { findPrint, garments, MAX_PER_SIZE, petDesigns, placements, policy, pricing, thumb, upload, type Pick, type PriceRange, type Side } from "@/data/printing";
 import { clampTransform, printDimensions, type Transform } from "@/lib/printing/geometry";
 import { validateContact, type Contact, type Errors } from "@/lib/printing/validation";
 import { siteConfig } from "@/lib/site";
 import InquiryForm from "./InquiryForm";
 import GarmentPreview, { download, exportMockup, layout, placementOf, type Artwork, type SideState } from "./GarmentPreview";
+
+const Catalogue = dynamic(() => import("@/components/service/catalogue/Catalogue"), { ssr: false });
 
 const SIDES: Side[] = ["front", "back"];
 const SIDE_LABEL: Record<Side, string> = { front: "Mặt trước", back: "Mặt sau" };
@@ -57,6 +60,9 @@ export default function PrintingCustomizer() {
     const [contact, setContact] = useState<Contact>(blankContact);
     const [errors, setErrors] = useState<Errors>({});
     const [copied, setCopied] = useState<boolean | null>(null);
+    const [browsing, setBrowsing] = useState(false);
+    /** A catalogue pick waiting for the customer to agree to replace their own upload. */
+    const [pending, setPending] = useState<Partial<Record<Side, Artwork>> | null>(null);
     const sidesRef = useRef(sides);
 
     // Object URLs live as long as the upload; release whatever is left when the page closes.
@@ -107,12 +113,46 @@ export default function PrintingCustomizer() {
         }
     };
 
-    const addPet = (key: Side, pet: (typeof petDesigns)[number]) => {
-        const image = new Image();
-        image.onload = () => placeArtwork(key, { name: `${t("Mẫu pet")}: ${pet.name}`, url: pet.image, width: image.naturalWidth, height: image.naturalHeight });
-        image.onerror = () => setUploadErrors(prev => ({ ...prev, [key]: "Không tải được mẫu này." }));
-        image.src = pet.image;
+    const placeAll = (picked: Partial<Record<Side, Artwork>>) => {
+        const chosen = SIDES.filter(key => picked[key]);
+        chosen.forEach(key => placeArtwork(key, picked[key]!));
+        setSide(chosen[0]);
+        setPending(null);
     };
+
+    /** Loads catalogue artwork onto the given sides; an own upload is only replaced after a yes. */
+    const addPrint = async (id: string, sources: Partial<Record<Side, Side>>) => {
+        const print = findPrint(id);
+        const wanted = SIDES.filter(key => sources[key] && print?.[sources[key]]);
+        if (!print || !wanted.length) return;
+        try {
+            const loaded = await Promise.all(wanted.map(async key => {
+                const from = sources[key]!;
+                const image = new Image();
+                image.src = print[from]!;
+                await image.decode();
+                return [key, { name: `${t("Mẫu pet")}: ${print.id} ${print.name} (${t(SIDE_LABEL[from]).toLowerCase()})`, url: print[from]!, width: image.naturalWidth, height: image.naturalHeight, ground: print.ground }] as const;
+            }));
+            const picked: Partial<Record<Side, Artwork>> = Object.fromEntries(loaded);
+            // On an empty design, start from a tee the artwork can be seen on.
+            if (SIDES.every(key => !sidesRef.current[key].artwork)) setColorId(print.ground === "light" ? "white" : "black");
+            if (wanted.some(key => sidesRef.current[key].artwork?.file)) setPending(picked);
+            else placeAll(picked);
+        } catch {
+            setUploadErrors(prev => ({ ...prev, [wanted[0]]: "Không tải được mẫu này." }));
+        }
+    };
+    const addPick = ({ id, side: chosen }: Pick) => addPrint(id, chosen === "both" ? { front: "front", back: "back" } : { [chosen]: chosen });
+
+    // Arriving from the catalogue: /service/customize?pet=PET-001&side=both
+    const arrive = useRef(addPick);
+    useEffect(() => { arrive.current = addPick; });
+    useEffect(() => {
+        const query = new URLSearchParams(window.location.search);
+        const id = query.get("pet");
+        const chosen = query.get("side");
+        if (id) arrive.current({ id, side: chosen === "back" || chosen === "both" ? chosen : "front" });
+    }, []);
 
     const choosePlacement = (key: Side, id: string) => {
         const placement = placementOf(id);
@@ -256,10 +296,10 @@ export default function PrintingCustomizer() {
                                     {art ? (
                                         <div className="mt-2 flex gap-3 border border-white/20 p-3">
                                             {/* eslint-disable-next-line @next/next/no-img-element -- local blob or catalogue preview */}
-                                            <img src={art.url} alt="" className="size-20 shrink-0 bg-[repeating-conic-gradient(#222_0_25%,#333_0_50%)] bg-[length:16px_16px] object-contain" />
+                                            <img src={art.url} alt="" className={`size-20 shrink-0 object-contain ${art.ground === "light" ? "bg-[#f2eee4]" : "bg-[repeating-conic-gradient(#222_0_25%,#333_0_50%)] bg-[length:16px_16px]"}`} />
                                             <div className="min-w-0 text-sm">
                                                 <p className="truncate text-white">{art.name}</p>
-                                                <p className="text-white/55">{art.width} × {art.height} px</p>
+                                                {art.file && <p className="text-white/55">{art.width} × {art.height} px</p>}
                                                 <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
                                                     <label className="cursor-pointer underline underline-offset-4 has-focus-visible:outline-2 has-focus-visible:outline-white">
                                                         <T text="Thay ảnh" />{fileInput}
@@ -292,17 +332,22 @@ export default function PrintingCustomizer() {
                         {pricing.pet ? <><Range range={pricing.pet} /> / {t("áo")}</> : <T text="Giá mẫu pet: liên hệ báo giá." />}
                         {" "}{t("Mẫu sẽ được in lên")} {t(SIDE_LABEL[side]).toLowerCase()}.
                     </p>
+                    <button type="button" className={`${SECONDARY} mt-3`} onClick={() => setBrowsing(true)}><T text="Mở catalogue" />&nbsp;↗</button>
                     {petDesigns.length ? (
                         <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
-                            {petDesigns.map(pet => (
-                                <button key={pet.id} type="button" onClick={() => addPet(side, pet)}
-                                    aria-pressed={current.artwork?.url === pet.image}
-                                    className="border border-white/20 p-2 text-xs text-white/80 transition-colors hover:border-white aria-pressed:border-white aria-pressed:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-                                    {/* eslint-disable-next-line @next/next/no-img-element -- small catalogue thumbnail */}
-                                    <img src={pet.image} alt="" loading="lazy" className="aspect-square w-full object-contain" />
-                                    <span className="mt-1 block truncate">{pet.name}</span>
-                                </button>
-                            ))}
+                            {petDesigns.map(pet => {
+                                // The back takes the design's own back print when there is one.
+                                const from = side === "back" && pet.back ? "back" : "front";
+                                return (
+                                    <button key={pet.id} type="button" onClick={() => addPrint(pet.id, { [side]: from })}
+                                        aria-pressed={current.artwork?.url === pet[from]}
+                                        className="border border-white/20 p-2 text-xs text-white/80 transition-colors hover:border-white aria-pressed:border-white aria-pressed:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                                        {/* eslint-disable-next-line @next/next/no-img-element -- small catalogue thumbnail */}
+                                        <img src={thumb(pet[from]!)} alt="" loading="lazy" className={`aspect-square w-full object-contain p-2 ${pet.ground === "light" ? "bg-[#f2eee4]" : "bg-[#191919]"}`} />
+                                        <span className="mt-1 block truncate">{pet.name}</span>
+                                    </button>
+                                );
+                            })}
                         </div>
                     ) : (
                         <p className="mt-3 border border-white/15 p-4 text-sm text-white/60"><T text="Mẫu pet đang được cập nhật. Bạn có thể nhắn shop để xem mẫu tại quán." /></p>
@@ -346,10 +391,11 @@ export default function PrintingCustomizer() {
                                 <button type="button" className={SECONDARY} onClick={() => removeArtwork(side)}><T text="Xóa thiết kế" /></button>
                             </div>
                             <p className="mt-4 text-sm text-white/60">
-                                {t("Ảnh gốc")}: {current.artwork.width} × {current.artwork.height} px
+                                {/* A catalogue design is a web preview here: its pixel size says nothing about the print. */}
+                                {current.artwork.file && <>{t("Ảnh gốc")}: {current.artwork.width} × {current.artwork.height} px</>}
                                 {dims && <> · {t("Kích thước in ước tính")}: {formatSize(dims.widthCm)} × {formatSize(dims.heightCm)} cm</>}
                             </p>
-                            {dims && dims.dpi < upload.minDpi && (
+                            {current.artwork.file && dims && dims.dpi < upload.minDpi && (
                                 <p role="status" className="mt-2 text-sm text-amber-300">
                                     {t("Ảnh có độ phân giải thấp cho kích thước này")} (~{Math.round(dims.dpi)} DPI). {t("Bản in có thể bị mờ hoặc vỡ hạt.")}
                                 </p>
@@ -450,6 +496,30 @@ export default function PrintingCustomizer() {
                     <p className="mt-3 text-sm text-white/50"><T text="Đây là yêu cầu báo giá, chưa phải đơn hàng. Shop sẽ nhắn lại để xác nhận thiết kế và giá." /></p>
                 </Step>
             </div>
+
+            {browsing && (
+                <Catalogue
+                    onClose={() => setBrowsing(false)}
+                    onContinue={pick => { setBrowsing(false); if (pick) addPick(pick); }}
+                />
+            )}
+            {pending && (
+                <dialog
+                    ref={element => { if (element && !element.open) element.showModal(); }}
+                    onClose={() => setPending(null)}
+                    aria-labelledby="replace-title"
+                    className="m-auto w-[min(28rem,calc(100vw-2rem))] border border-white/25 bg-[#0d0d0d] p-6 text-white backdrop:bg-black/75"
+                >
+                    <h2 id="replace-title" className="font-sans! text-lg leading-snug font-bold tracking-normal! normal-case!"><T text="Thay thiết kế bạn đã tải lên?" /></h2>
+                    <p className="mt-2 text-sm leading-6 text-white/75">
+                        {SIDES.filter(key => pending[key] && sides[key].artwork?.file).map(key => `${t(SIDE_LABEL[key])}: ${sides[key].artwork!.name}`).join(" · ")}
+                    </p>
+                    <div className="mt-5 flex flex-wrap gap-2">
+                        <button type="button" className={PRIMARY} onClick={() => placeAll(pending)}><T text="Thay bằng mẫu này" /></button>
+                        <button type="button" className={SECONDARY} onClick={() => setPending(null)}><T text="Giữ thiết kế của tôi" /></button>
+                    </div>
+                </dialog>
+            )}
 
             <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-4 border-t border-white/15 bg-black px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
                 <p className="text-base leading-tight font-semibold">
