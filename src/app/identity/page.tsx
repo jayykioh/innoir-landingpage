@@ -4,7 +4,7 @@ import Footer from "@/components/Footer";
 import IdentityIntro from "@/components/identity/IdentityIntro";
 import ManifestoBlocks from "@/components/identity/ManifestoBlocks";
 import IdentityBio from "@/components/identity/IdentityBio";
-import FriendsList from "@/components/identity/FriendsList";
+import IdentityTimeline from "@/components/identity/IdentityTimeline";
 import ProcessStrip from "@/components/identity/ProcessStrip";
 import IdentityOutro from "@/components/identity/IdentityOutro";
 import { routes, siteConfig } from "@/lib/site";
@@ -53,8 +53,8 @@ export default function IdentityPage() {
                 <ManifestoBlocks />
                 {/* Origins */}
                 <IdentityBio />
-                {/* Squad */}
-                <FriendsList />
+                {/* Timeline */}
+                <IdentityTimeline />
                 {/* Process */}
                 <ProcessStrip />
                 <IdentityOutro />

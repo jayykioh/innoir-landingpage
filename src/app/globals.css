@@ -74,6 +74,7 @@ h6 {
 
 nav .font-display:lang(vi),
 #explore .font-display:lang(vi),
+#timeline .font-display:lang(vi),
 #community h2:lang(vi) {
     font-family: var(--font-sans);
 }

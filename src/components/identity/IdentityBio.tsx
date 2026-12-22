@@ -8,6 +8,7 @@ const STORY = [
     "Lớn lên ở Huế, thời trang chưa bao giờ là một kế hoạch lớn. Chỉ là cảm hứng. Vẽ vời ý tưởng linh tinh, nghịch vải, phối đồ cho vui.",
     "Vào Đà Nẵng đi học thì mọi thứ đổi khác. Thành phố mới, năng lượng mới, nước đi mới. Chỉ với sự tò mò và rất nhiều gan, cậu quyết định mở một shop nhỏ và vừa làm vừa học.",
     "Năng lượng đó vẫn chạy trong INNOIR đến hôm nay. Trẻ, độc lập, làm theo cách của riêng mình. Không vội. Không ồn ào. Chỉ là những món đồ thật cho những ngày thật.",
+    "Giữa những năm tháng còn đang loay hoay tìm xem mình muốn trở thành ai, có một điều cậu luôn biết rõ.",
 ];
 
 const reveal = {
@@ -54,11 +55,9 @@ export default function IdentityBio() {
                         ))}
                     </div>
 
-                    <div className="flex items-center gap-4 border-t border-white/10 pt-6 font-mono text-xs tracking-widest text-white/40 uppercase">
-                        <span>Est. 2025</span>
-                        <span className="h-px flex-1 bg-white/10" />
-                        <span><T text="An Thượng, Đà Nẵng" /></span>
-                    </div>
+                    <motion.p {...reveal} transition={{ duration: 0.9 }} className="text-2xl font-bold text-white md:text-3xl">
+                        <T text="Cậu muốn làm quần áo." />
+                    </motion.p>
                 </div>
             </div>
         </section>
