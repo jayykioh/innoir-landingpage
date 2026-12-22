@@ -1,8 +1,7 @@
 "use client";
 
 import { T, useMarket } from "@/components/Market";
-import { phoneHref, siteConfig } from "@/lib/site";
-import { Phone, ChevronRight } from "lucide-react";
+import { siteConfig } from "@/lib/site";
 import { motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 
@@ -91,19 +90,6 @@ export default function Location() {
                                         </div>
                                     </div>
 
-                                    {location.id === "aura-compound" && (
-                                        <div className="mt-6 divide-y divide-white/20 border-y border-white/20">
-                                            {location.phones.map((phone, index) => (
-                                                <a key={phone} href={phoneHref(phone)} className="flex items-center justify-between py-3 text-white transition-colors hover:bg-white hover:text-black focus-visible:bg-white focus-visible:text-black">
-                                                    <span>
-                                                        <span className="flex items-center gap-2 text-xs opacity-75"><Phone size={14} /><T text="Điện thoại" /> {index + 1}</span>
-                                                        <span className="mt-1 block text-lg font-semibold xl:text-2xl">{phone}</span>
-                                                    </span>
-                                                    <ChevronRight size={18} />
-                                                </a>
-                                            ))}
-                                        </div>
-                                    )}
                                     <div className="mt-8 flex flex-row items-center gap-2 flex-wrap">
                                         <LiveStatus opens={location.hours.opens} closes={location.hours.closes} />
                                         {location.id === "aura-compound" ? (

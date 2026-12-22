@@ -11,6 +11,7 @@ const copy: Record<string, [string, string, string, string, string]> = {
     "Cộng đồng": ["Community", "ชุมชน", "커뮤니티", "コミュニティ", "Community"],
     "Cửa hàng": ["Store", "ร้านค้า", "매장", "店舗", "Filiale"],
     "Liên hệ": ["Contact", "ติดต่อ", "문의", "お問い合わせ", "Kontakt"],
+    "Liên hệ chung cho cả hai cửa hàng": ["Contact both stores", "ติดต่อทั้งสองสาขา", "두 매장 공통 연락처", "両店舗共通の連絡先", "Kontakt für beide Filialen"],
     "Menu chính": ["Main menu", "เมนูหลัก", "주 메뉴", "メインメニュー", "Hauptmenü"],
     "Menu phụ": ["More links", "ลิงก์เพิ่มเติม", "기타 링크", "その他のリンク", "Weitere Links"],
     "Đóng menu": ["Close menu", "ปิดเมนู", "메뉴 닫기", "メニューを閉じる", "Menü schließen"],

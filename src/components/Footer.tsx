@@ -55,7 +55,7 @@ export default function Footer() {
                     ))}
                 </div>
 
-                <nav aria-label={t("Chân trang")} className="mt-4 grid w-full max-w-5xl gap-10 text-left sm:grid-cols-3">
+                <nav aria-label={t("Chân trang")} className="mt-4 grid w-full max-w-5xl gap-10 text-left sm:grid-cols-2 lg:grid-cols-[1fr_1fr_2.5fr]">
                     {COLUMNS.map(column => (
                         <div key={column.title}>
                             <h3 className="mb-3 font-mono text-xs uppercase tracking-widest text-white/50">{t(column.title)}</h3>
@@ -74,18 +74,23 @@ export default function Footer() {
                             </ul>
                         </div>
                     ))}
-                    <div>
+                    <div className="sm:col-span-2 lg:col-span-1">
                         <h3 className="mb-3 font-mono text-xs uppercase tracking-widest text-white/50">{t("Cửa hàng")} {siteConfig.address.locality}</h3>
                         <address className="text-base not-italic leading-relaxed text-white/75">
-                            {siteConfig.stores.map(store => (
-                                <p key={store.id} className="mb-3">
-                                    <span className="block text-sm font-semibold text-white">{store.name}</span>
-                                    <a href={store.mapUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">{store.lines.join(", ")}</a>
-                                    {store.phones.map(phone => (
-                                        <a key={phone} href={phoneHref(phone)} className="flex min-h-11 items-center transition-colors hover:text-white">{phone}</a>
-                                    ))}
-                                </p>
-                            ))}
+                            <div className="grid gap-5 sm:grid-cols-2">
+                                {siteConfig.stores.map(store => (
+                                    <a key={store.id} href={store.mapUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                                        <span className="mb-1 block text-sm font-semibold text-white">{store.name}</span>
+                                        {store.lines.map(line => <span key={line} className="block">{line}</span>)}
+                                    </a>
+                                ))}
+                            </div>
+                            <div className="mt-5 border-t border-white/20 pt-4">
+                                <p className="mb-1 text-sm font-semibold text-white">{t("Liên hệ chung cho cả hai cửa hàng")}</p>
+                                {siteConfig.phones.map(phone => (
+                                    <a key={phone} href={phoneHref(phone)} className="flex min-h-11 w-fit items-center tabular-nums transition-colors hover:text-white">{phone}</a>
+                                ))}
+                            </div>
                         </address>
                     </div>
                 </nav>

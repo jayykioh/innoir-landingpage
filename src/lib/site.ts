@@ -1,5 +1,3 @@
-const storePhone = "+84328244990";
-
 export const siteConfig = {
   name: "INNOIR",
   legalName: "INNOIR Streetwear",
@@ -28,7 +26,6 @@ export const siteConfig = {
       lines: ["D13 An Thuong 34", "Ngu Hanh Son, Da Nang"],
       mapQuery: "D13 An Thuong 34, Ngu Hanh Son, Da Nang",
       mapUrl: "https://www.google.com/maps/search/?api=1&query=D13+An+Thuong+34%2C+Ngu+Hanh+Son%2C+Da+Nang",
-      phones: [storePhone.replace(/^\+84/, "0")],
       hours: { opens: "09:00", closes: "21:00", label: "9:00 - 21:00" },
     },
     {
@@ -37,12 +34,11 @@ export const siteConfig = {
       lines: ["Tầng 3, 46 Điện Biên Phủ", "Thanh Khê, Đà Nẵng"],
       mapQuery: "16.0661325,108.2033026",
       mapUrl: "https://maps.app.goo.gl/JZ7c3p1Lsh1QMdJaA",
-      phones: ["+84 854 229 345", "+84 762 638 029", "+84 385 171 694"],
       // TODO: cập nhật giờ mở cửa & hình ảnh chi tiết sau khi user gửi
       hours: { opens: "09:00", closes: "21:00", label: "9:00 - 21:00" },
     },
   ],
-  phone: storePhone,
+  phones: ["+84 854 229 345", "+84 762 638 029", "+84 385 171 694"],
   social: {
     instagram: {
       label: "Instagram",

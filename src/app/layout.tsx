@@ -88,7 +88,7 @@ const jsonLd = {
     "longitude": siteConfig.geo.longitude
   },
   "url": siteConfig.url,
-  "telephone": siteConfig.phone,
+  "telephone": siteConfig.phones,
   "priceRange": "$$",
   "founder": [
     {
@@ -125,7 +125,7 @@ const jsonLd = {
       "@type": "ClothingStore",
       "name": siteConfig.stores[1].name,
       "hasMap": siteConfig.stores[1].mapUrl,
-      "telephone": siteConfig.stores[1].phones,
+      "telephone": siteConfig.phones,
       "address": {
         "@type": "PostalAddress",
         "streetAddress": siteConfig.stores[1].lines[0],
