@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Mous
 import { useLenis } from "lenis/react";
 import { ChevronLeft, ChevronRight, Contrast, LayoutGrid, Maximize, Minimize, X } from "lucide-react";
 import { useMarket } from "@/components/Market";
-import { findPrint, petDesigns, thumb, type Ground, type Pick, type PickSide } from "@/data/printing";
+import { findPrint, petDesigns, thumb, type Ground, type PetDesign, type Pick, type PickSide } from "@/data/printing";
 import { buildOpenings, buildPages, openingOf, pageOfDesign } from "@/lib/printing/book";
 import type BookScene from "./BookScene";
 import { loadFonts, PageStore, RATIO, type Action, type Hotspot } from "./pageArt";
@@ -69,7 +69,6 @@ export default function Catalogue({ inline = false, onClose, onContinue }: Props
     const [ready, setReady] = useState(false);
     const [spots, setSpots] = useState<Placed[]>([]);
     const [pick, setPick] = useState<Pick | null>(() => recall().pick);
-    const pickRef = useRef(pick);
     const [sheet, setSheet] = useState(false);
     const [contents, setContents] = useState(false);
     const [zoom, setZoom] = useState<Zoom | null>(null);
@@ -118,7 +117,7 @@ export default function Catalogue({ inline = false, onClose, onContinue }: Props
         (async () => {
             const [module] = await Promise.all([
                 plain ? null : import("./BookScene").catch(() => null),
-                loadFonts(`${petDesigns.map(item => item.name).join("")}${translate.current("Mỗi hình in là một phần trong kho thiết kế của INNOIR.")}`),
+                loadFonts(`${petDesigns.map(item => item.name).join("")}${translate.current("Chưa thấy mẫu hợp với bạn?")}${translate.current("Mang thiết kế của bạn tới, tụi mình in giúp.")}LOOKBOOK VOL. 01`),
             ]);
             if (cancelled) return;
 
@@ -149,15 +148,14 @@ export default function Catalogue({ inline = false, onClose, onContinue }: Props
                     return { ...spot, css: { left: box.left + spot.x * unit + (index === right && !single ? box.w : 0), top: box.top + spot.y * unit, width: spot.w * unit, height: spot.h * unit } };
                 })));
             };
-            const store = new PageStore({ pages: PAGES, scale, single, t: text => translate.current(text), picked: pickRef.current?.id ?? null }, index => {
+            const store = new PageStore({ pages: PAGES, scale, single, t: text => translate.current(text) }, index => {
                 scene?.redrawn(index);
                 place(); // pictures give the hotspots their real size
             });
             const rest = (to: number) => {
                 at = to;
                 resting = true;
-                const index = openings[to].left ?? openings[to].right ?? 0;
-                pageRef.current = to === 1 && !single ? 2 : index;
+                pageRef.current = openings[to].left ?? openings[to].right ?? 0;
                 setPage(pageRef.current);
                 remember({ page: pageRef.current });
                 place();
@@ -233,10 +231,8 @@ export default function Catalogue({ inline = false, onClose, onContinue }: Props
     }, [single, plain, locale]);
 
     const choose = useCallback((next: Pick | null) => {
-        pickRef.current = next;
         setPick(next);
         remember({ pick: next });
-        book.current?.store.pick(next?.id ?? null);
     }, []);
 
     const jump = (to: number) => {
@@ -247,14 +243,14 @@ export default function Catalogue({ inline = false, onClose, onContinue }: Props
     };
 
     const act = (action: Action) => {
-        if (action.type === "goto") jump(action.page);
         if (action.type === "zoom") setZoom(action);
         if (action.type === "own") onContinue(null);
-        if (action.type === "select") {
-            const current = pick && petDesigns.find(item => item.id === action.id && [item, ...(item.variants ?? [])].some(print => print.id === pick.id));
-            if (!current) choose({ id: action.id, side: findPrint(action.id)?.back ? "both" : "front" });
-            setSheet(true);
-        }
+    };
+
+    const isPicked = (design: PetDesign) => [design, ...(design.variants ?? [])].some(print => print.id === pick?.id);
+    const select = (design: PetDesign) => {
+        if (!isPicked(design)) choose({ id: design.id, side: design.back ? "both" : "front" });
+        setSheet(true);
     };
 
     const perform = useRef(act);
@@ -359,8 +355,15 @@ export default function Catalogue({ inline = false, onClose, onContinue }: Props
             {arrow(-1)}
             {arrow(1)}
             <p aria-live="polite" className="sr-only">
-                {shown ? `${shown.id} ${shown.name}` : t(first ? "Bìa" : last ? "Bìa sau" : page === 2 ? "Mục lục" : "Tự thiết kế áo")}
+                {shown ? `${shown.id} ${shown.name}` : t(first ? "Bìa" : last ? "Bìa sau" : "Tự thiết kế áo")}
             </p>
+
+            {/* Under the book rather than printed in it: the pages stay clean and the button never tilts. */}
+            {shown && (
+                <button type="button" onClick={() => select(shown)} className={`${BUTTON} absolute bottom-0 left-1/2 z-10 max-w-full -translate-x-1/2 bg-white whitespace-nowrap text-black hover:bg-zinc-300 ${inline ? "translate-y-[calc(100%+0.25rem)] sm:translate-y-1/2" : "mb-2"}`}>
+                    {t(isPicked(shown) ? "Đã chọn" : "Chọn mẫu này")} <span aria-hidden="true">{isPicked(shown) ? "✓" : "→"}</span>
+                </button>
+            )}
 
             {sheet && pick && <Choice pick={pick} onPick={choose} onClose={() => setSheet(false)} onContinue={() => { setSheet(false); onContinue(pick); }} />}
 

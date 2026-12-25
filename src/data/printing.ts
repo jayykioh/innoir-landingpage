@@ -135,15 +135,31 @@ export type PetDesign = Print & {
     /** Side shown large on the left page. Default: front. */
     lead?: Side;
     variants?: Print[];
+    /** Lookbook spread: a poster on the left, the tee on the right. Designs without it use the plain pages. */
+    look?: Look;
+};
+
+export type Look = {
+    /** Paper colours of the poster and of the page with the tee. */
+    poster: string;
+    page: string;
+    /** Type colour on the tee page. */
+    ink: string;
+    /** The tee, cut out. */
+    tee: string;
+    /** Runs the artwork up the page, for wide prints. */
+    upright?: boolean;
+    /** Part of the artwork's height shown on the poster, as fractions; the whole print is in the zoom view. */
+    crop?: { y: number; h: number };
 };
 
 const art = (file: string) => `/printing/catalog/${file}.webp`;
 
 /** The catalogue, in page order. Each design fills one spread. */
 export const petDesigns: PetDesign[] = [
-    { id: "PET-001", name: "ADU", collection: "INNOIR", ground: "light", front: art("pet-001-front"), back: art("pet-001-back"), mockup: art("pet-001-mockup") },
-    { id: "PET-002", name: "ALL RAPPER", collection: "INNOIR", lead: "back", ground: "dark", front: art("pet-002-front"), back: art("pet-002-back"), mockup: art("pet-002-mockup") },
-    { id: "PET-003", name: "ARACBICIN", collection: "INNOIR", ground: "light", front: art("pet-003-front"), mockup: art("pet-003-mockup") },
+    { id: "PET-001", name: "ADU", collection: "INNOIR", ground: "light", front: art("pet-001-front"), back: art("pet-001-back"), mockup: art("pet-001-mockup"), look: { poster: "#f5f1e8", page: "#e3211a", ink: "#ffffff", tee: "/photo/collections/shop/adu-front.webp", upright: true } },
+    { id: "PET-002", name: "ALL RAPPER", collection: "INNOIR", lead: "back", ground: "dark", front: art("pet-002-front"), back: art("pet-002-back"), mockup: art("pet-002-mockup"), look: { poster: "#38211a", page: "#d8c3a5", ink: "#2a1812", tee: "/photo/collections/shop/all-rapper-back.webp" } },
+    { id: "PET-003", name: "ARACBICIN", collection: "INNOIR", ground: "light", front: art("pet-003-front"), mockup: art("pet-003-mockup"), look: { poster: "#0a59b3", page: "#0a59b3", ink: "#ffffff", tee: art("pet-003-tee"), upright: true, crop: { y: 0.299, h: 0.547 } } },
     { id: "PET-004", name: "CTRL + ALT", collection: "INNOIR", ground: "light", front: art("pet-004-front"), mockup: art("pet-004-mockup") },
     {
         id: "PET-005", name: "DEVIL", collection: "INNOIR", ground: "dark", front: art("pet-005-front"), mockup: art("pet-005-mockup"),
@@ -180,7 +196,7 @@ export const details: { name: string; url: string; ground: Ground }[] = [
     { name: "INNER NOIR ASTRO LOCKUP", url: art("inner-noir-astro-lockup"), ground: "dark" },
     { name: "INNER NOIR BLACK YELLOW", url: art("inner-noir-black-yellow"), ground: "light" },
     { name: "INNER NOIR YELLOW OUTLINE", url: art("inner-noir-yellow-outline"), ground: "dark" },
-    { name: "INNOIR CHAIN BLUE", url: art("innoir-chain-blue"), ground: "light" },
+    { name: "INNOIR CHAIN #0a59b3", url: art("innoir-chain-blue"), ground: "light" },
     { name: "INNOIR CHAIN COLOR", url: art("innoir-chain-color"), ground: "light" },
     { name: "INNOIR CHAIN COLOR GREEN", url: art("innoir-chain-color-green"), ground: "light" },
     { name: "INNOIR COLLAGE", url: art("innoir-collage"), ground: "light" },

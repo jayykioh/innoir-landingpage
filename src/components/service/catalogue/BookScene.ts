@@ -1,7 +1,7 @@
 // The catalogue as a real object: board covers, stacked paper and one bending sheet, lit from the upper left.
 import * as THREE from "three";
 import { bendRow, nextStop, settle, type Bend, type Opening } from "@/lib/printing/book";
-import { RATIO, type PageStore } from "./pageArt";
+import { COVER, RATIO, type PageStore } from "./pageArt";
 
 const COLUMNS = 44; // along the sheet
 const ROWS = 14; // up the sheet
@@ -16,6 +16,7 @@ const TAP = 8; // px a press may wander and still be a tap
 const HOLD = 260; // ms of holding still before a press turns the book instead of a page
 const YAW = 0.95; // furthest the hand can turn the book, in radians
 const PITCH = 0.6;
+const PEEKS = 3; // times the closed book lifts its own cover before it gives up
 
 type Turn = {
     lo: number;
@@ -171,6 +172,8 @@ export default class BookScene {
     private goal: number | null = null;
     private press: { id: number; x: number; y: number; bookX: number; bookY: number; moved: boolean; from: number; orbit: { x: number; y: number; yaw: number; pitch: number } | null } | null = null;
     private hold = 0;
+    private peeks = 0;
+    private peeking = 0;
     private view = { yaw: 0, pitch: 0 };
     private held = { yaw: 0, pitch: 0 }; // where the hand left the book
     private lean = { yaw: 0, pitch: 0 }; // how far it follows the pointer
@@ -210,7 +213,7 @@ export default class BookScene {
         this.sheetFront = page(this.papers.front, THREE.FrontSide);
         this.sheetBack = page(this.papers.back, THREE.BackSide);
 
-        const cloth = new THREE.MeshLambertMaterial({ color: "#161616", bumpMap: this.bump, bumpScale: 0.5 });
+        const cloth = new THREE.MeshLambertMaterial({ color: COVER, bumpMap: this.bump, bumpScale: 0.5 });
         const box = (material: THREE.Material | THREE.Material[]) => {
             const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
             mesh.castShadow = mesh.receiveShadow = true;
@@ -239,6 +242,17 @@ export default class BookScene {
         floor.receiveShadow = true;
         this.stand.add(this.shadow, floor);
         this.pose();
+        if (!o.reduced) this.peeking = window.setInterval(() => this.peek(), 4500);
+    }
+
+    /** Lifts the cover a little and lets it fall, to show that the book opens. */
+    private peek() {
+        if (++this.peeks > PEEKS) return clearInterval(this.peeking);
+        if (this.at !== 0 || this.turn || this.press) return;
+        const turn = this.open(1);
+        turn.p = 0.01;
+        turn.v = 1.9;
+        this.wake();
     }
 
     private lost = (event: Event) => {
@@ -280,7 +294,7 @@ export default class BookScene {
         material.bumpMap = cover ? this.bump : null;
         material.bumpScale = 0.4;
         // On a phone the back of a turning sheet is plain paper.
-        material.color.set(map ? "#ffffff" : this.turn?.rigid ? "#161616" : "#eee9dd");
+        material.color.set(map ? "#ffffff" : this.turn?.rigid ? COVER : "#eee9dd");
     }
 
     /** Everything needed now and one stop either way; the rest is freed. */
@@ -512,6 +526,7 @@ export default class BookScene {
     }
 
     go(to: number) {
+        clearInterval(this.peeking);
         const goal = Math.min(Math.max(to, 0), this.last);
         const busy = this.turn && this.turn.target !== this.home(this.turn);
         if (busy) {
@@ -546,6 +561,7 @@ export default class BookScene {
 
     down(event: PointerEvent) {
         if (event.button || this.press) return;
+        clearInterval(this.peeking);
         const { x, y } = this.locate(event);
         this.press = { id: event.pointerId, x: event.clientX, y: event.clientY, bookX: x, bookY: y, moved: false, from: 0, orbit: null };
         clearTimeout(this.hold);
@@ -746,6 +762,7 @@ export default class BookScene {
     dispose() {
         this.disposed = true;
         clearTimeout(this.hold);
+        clearInterval(this.peeking);
         this.canvas.removeEventListener("touchmove", this.still);
         this.renderer.setAnimationLoop(null);
         this.canvas.removeEventListener("webglcontextlost", this.lost);

@@ -6,20 +6,20 @@ import { details, findPrint, petDesigns, thumb } from "../../data/printing.ts";
 
 const total = buildPages(15).length;
 
-test("15 designs make a 32-page book with every design on one spread", () => {
+test("15 designs make a 31-page book, starting right behind the cover, with every design on one spread", () => {
     assert.equal(total % 2, 0);
-    assert.equal(folioCount(total), 32);
+    assert.equal(folioCount(total), 31);
     const spreads = buildOpenings(total, false);
     for (let i = 0; i < 15; i++) {
         const page = pageOfDesign(i);
         assert.deepEqual(spreads[openingOf(spreads, page)], { left: page, right: page + 1 });
     }
-    assert.deepEqual([folio(0, total), folio(2, total), folio(3, total), folio(total - 3, total), folio(total - 2, total)], [null, 1, 2, 32, null]);
+    assert.deepEqual([pageOfDesign(0), folio(0, total), folio(1, total), folio(total - 3, total), folio(total - 2, total)], [1, null, 1, 31, null]);
 });
 
 test("switching between phone and desktop keeps the page", () => {
     const single = buildOpenings(total, true);
-    for (const page of [0, 2, 3, 4, 20, total - 3, total - 1]) assert.equal(single[openingOf(single, page)].right, page);
+    for (const page of [0, 1, 2, 3, 20, total - 3, total - 1]) assert.equal(single[openingOf(single, page)].right, page);
 });
 
 test("covers are turned alone, everything else in one go", () => {

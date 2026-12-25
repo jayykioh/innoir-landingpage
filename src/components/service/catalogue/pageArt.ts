@@ -1,15 +1,13 @@
 // Draws the catalogue pages on 2D canvases. The 3D book uses them as textures; without WebGL they are shown as they are.
 import { petDesigns, type Ground, type PetDesign, type Print, type Side } from "@/data/printing";
-import { folio, pageOfDesign, type Page } from "@/lib/printing/book";
+import { folio, type Page } from "@/lib/printing/book";
 
 /** Page size in drawing units. A touch wider than A4, so a spread fills more of a wide screen. */
 export const PAGE = { w: 1000, h: 1300 } as const;
 export const RATIO = PAGE.h / PAGE.w;
 
 export type Action =
-    | { type: "select"; id: string }
     | { type: "zoom"; src: string; ground: Ground; label: string }
-    | { type: "goto"; page: number }
     | { type: "own" };
 export type Hotspot = { x: number; y: number; w: number; h: number; label: string; action: Action };
 
@@ -21,12 +19,15 @@ type Options = {
     /** One page per screen: type and buttons are drawn larger. */
     single: boolean;
     t: (text: string) => string;
-    picked: string | null;
 };
 
 const PAPER = { light: "#f8f6f0", dark: "#101010" } as const;
 const INK = { light: "#121212", dark: "#f2eee4" } as const;
 const TILE = { light: "#ebe7dc", dark: "#1d1d1d" } as const;
+/** The boards and everything drawn on them. */
+export const COVER = "#d92a1c";
+/** Artwork on the cover, larger than the board so it runs off the edges. */
+const COVER_ART = petDesigns.find(design => design.id === "PET-014")!.front;
 const MONO = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
 export const LOGO = "/printing/catalog/logo.webp";
 const SIDE_LABEL: Record<Side, string> = { front: "Mặt trước", back: "Mặt sau" };
@@ -158,7 +159,7 @@ function drawPage(ctx: CanvasRenderingContext2D, index: number, o: Options, onRe
     const spots: Hotspot[] = [];
     const load = (src: string) => image(src, onReady);
     const design: PetDesign | null = "design" in page ? petDesigns[page.design] : null;
-    const board = ["cover", "endpaper", "inside", "back"].includes(page.kind);
+    const board = ["cover", "inside", "back"].includes(page.kind);
     const ground: Ground = design ? design.ground : board ? "dark" : "light";
     const ink = INK[ground];
     const spineLeft = o.single || index % 2 === 0;
@@ -173,51 +174,53 @@ function drawPage(ctx: CanvasRenderingContext2D, index: number, o: Options, onRe
     };
 
     ctx.setTransform(o.scale, 0, 0, o.scale, 0, 0);
-    ctx.fillStyle = PAPER[ground];
+    const look = design?.look;
+    ctx.fillStyle = look ? (page.kind === "art" ? look.poster : look.page) : board ? COVER : PAPER[ground];
     ctx.fillRect(0, 0, PAGE.w, PAGE.h);
     ctx.fillStyle = ink;
 
     if (page.kind === "cover") {
-        const logo = load(LOGO);
-        if (logo) {
-            const box = { x: 150, y: 500, w: 700, h: 190 };
-            // Pressed into the board: a dark upper edge and a faint light lower one.
+        contain(ctx, load(COVER_ART), { x: 20, y: 190, w: 1000, h: 1370 }, 0);
+        contain(ctx, load(LOGO), { x: 70, y: 60, w: 520, h: 112 }, 0);
+        pen.label("LOOKBOOK", 930, 88, 34, 800, "right");
+        pen.label("VOL. 01", 930, 132, 34, 800, "right");
+    }
+
+    if (page.kind === "art" && design && look) {
+        const lead = design.lead ?? "front";
+        const src = design[lead] ?? design.front;
+        const img = load(src);
+        if (img) {
+            const { y, h } = look.crop ?? { y: 0, h: 1 };
+            const long = img.naturalWidth, short = img.naturalHeight * h;
+            const [w, tall] = look.upright ? [short, long] : [long, short];
+            // Edge to edge, but never cut: every print carries small type at its ends.
+            const fit = Math.min(PAGE.w / w, PAGE.h / tall) * 0.97;
             ctx.save();
-            ctx.shadowColor = "rgba(0,0,0,0.95)";
-            ctx.shadowOffsetY = -3 * o.scale;
-            ctx.shadowBlur = 3 * o.scale;
-            contain(ctx, logo, box);
-            ctx.shadowColor = "rgba(255,255,255,0.28)";
-            ctx.shadowOffsetY = 2 * o.scale;
-            ctx.shadowBlur = 1 * o.scale;
-            contain(ctx, logo, box);
+            ctx.imageSmoothingQuality = "high";
+            ctx.translate(PAGE.w / 2, PAGE.h / 2);
+            if (look.upright) ctx.rotate(-Math.PI / 2);
+            ctx.drawImage(img, 0, img.naturalHeight * y, long, short, (-long * fit) / 2, (-short * fit) / 2, long * fit, short * fit);
             ctx.restore();
         }
-        pen.mono("PRINT ARCHIVE", 70, 1220, { size: 26 });
-        pen.mono("VOL. 01", 930, 1220, { size: 26, align: "right" });
+        spots.push({ x: 0, y: 0, w: PAGE.w, h: PAGE.h, label: `${t("Phóng to")}: ${design.name}`, action: { type: "zoom", src, ground, label: `${design.id} · ${t(SIDE_LABEL[lead])}` } });
     }
 
-    if (page.kind === "endpaper") {
-        contain(ctx, load(LOGO), { x: 90, y: 90, w: 380, h: 80 });
-        pen.paragraph(t("Mỗi hình in là một phần trong kho thiết kế của INNOIR."), 90, 1040, 800, 60, 700, 1.3);
+    if (page.kind === "info" && design && look) {
+        ctx.save();
+        ctx.shadowColor = "rgba(0,0,0,0.35)";
+        ctx.shadowBlur = 46 * o.scale;
+        ctx.shadowOffsetY = 26 * o.scale;
+        const at = contain(ctx, load(look.tee), { x: 20, y: 150, w: 960, h: 780 });
+        ctx.restore();
+        ctx.fillStyle = look.ink;
+        pen.label(design.id, 70, 84, 34, 700);
+        pen.label(String(folio(index, o.pages.length)), 930, 84, 34, 700, "right");
+        pen.label(design.name, 70, 1110, pen.fitted(design.name, 860, 300, 800), 800);
+        spots.push({ ...at, label: `${t("Phóng to")}: ${t("Áo hoàn thiện")}`, action: { type: "zoom", src: look.tee, ground: design.ground === "light" ? "dark" : "light", label: `${design.id} · ${t("Áo hoàn thiện")}` } });
     }
 
-    if (page.kind === "index") {
-        pen.label(t("Mục lục"), 90, 150, 84, 800);
-        // shortcut: one index page, comfortable up to about 20 designs; the contact sheet has no such limit.
-        const row = Math.min(76, 990 / petDesigns.length);
-        const size = Math.min(42, row * 0.64);
-        petDesigns.forEach((item, i) => {
-            const y = 240 + i * row;
-            const middle = y + row / 2;
-            const target = pageOfDesign(i);
-            pen.label(item.name, 90, middle, pen.fitted(item.name, 700, size, 700), 700);
-            pen.label(String(folio(target, o.pages.length)), 910, middle, size, 500, "right");
-            spots.push({ x: 70, y, w: 860, h: row, label: `${item.id} ${item.name}`, action: { type: "goto", page: target } });
-        });
-    }
-
-    if (page.kind === "art" && design) {
+    if (page.kind === "art" && design && !look) {
         const lead = design.lead ?? "front";
         const src = design[lead] ?? design.front;
         const at = contain(ctx, load(src), { x: 80, y: 100, w: 840, h: 1040 });
@@ -225,15 +228,13 @@ function drawPage(ctx: CanvasRenderingContext2D, index: number, o: Options, onRe
         spots.push({ ...at, label: `${t("Phóng to")}: ${design.name}`, action: { type: "zoom", src, ground, label: `${design.id} · ${t(SIDE_LABEL[lead])}` } });
     }
 
-    if (page.kind === "info" && design) {
-        const buttons = o.single ? 128 : 116;
-        const base = 1240 - buttons;
+    if (page.kind === "info" && design && !look) {
         pen.label(design.name, 80, 106, pen.fitted(design.name, 640, 72, 800), 800);
         pen.label(design.id, 920, 110, 34, 500, "right");
 
         const tiles = [design, ...(design.variants ?? [])].flatMap((print: Print) =>
             (["front", "back"] as const).flatMap(side => (print[side] ? [{ print, side, src: print[side] }] : [])));
-        const top = 180, height = base - 24 - top;
+        const top = 180, height = 1240 - top;
         const each = (height - 20 * (tiles.length - 1)) / tiles.length;
         tiles.forEach(({ print, side, src }, i) => {
             const box = { x: 80, w: 840, y: top + i * (each + 20), h: each };
@@ -242,10 +243,6 @@ function drawPage(ctx: CanvasRenderingContext2D, index: number, o: Options, onRe
             contain(ctx, load(src), { x: box.x + 18, y: box.y + 18, w: box.w - 36, h: box.h - 36 });
             spots.push({ ...box, label: `${t("Phóng to")}: ${print.id} ${t(SIDE_LABEL[side])}`, action: { type: "zoom", src, ground: print.ground, label: `${print.id} · ${t(SIDE_LABEL[side])}` } });
         });
-
-        const chosen = [design, ...(design.variants ?? [])].some(print => print.id === o.picked);
-        const text = t(chosen ? "Đã chọn" : "Chọn mẫu này");
-        button({ x: 80, y: base, w: 840, h: buttons }, text, chosen ? "✓" : "→", `${text}: ${design.id} ${design.name}`, { type: "select", id: design.id });
     }
 
     if (page.kind === "colophon") {
@@ -265,7 +262,7 @@ function drawPage(ctx: CanvasRenderingContext2D, index: number, o: Options, onRe
         ctx.fillStyle = ctx.createPattern(grain(), "repeat")!;
         ctx.fillRect(0, 0, PAGE.w, PAGE.h);
     }
-    if (!board || page.kind === "endpaper" || page.kind === "inside") {
+    if (!board || page.kind === "inside") {
         const fold = ctx.createLinearGradient(spineLeft ? 0 : PAGE.w, 0, spineLeft ? 75 : PAGE.w - 75, 0);
         fold.addColorStop(0, `rgba(0,0,0,${ground === "light" ? 0.3 : 0.6})`);
         fold.addColorStop(0.3, `rgba(0,0,0,${ground === "light" ? 0.1 : 0.3})`);
@@ -307,16 +304,6 @@ export class PageStore {
                 this.onRedraw(page);
             });
         });
-    }
-
-    pick(id: string | null) {
-        if (this.options.picked === id) return;
-        this.options.picked = id;
-        for (const [page, sheet] of this.sheets) {
-            if (this.options.pages[page].kind !== "info") continue;
-            this.draw(page, sheet);
-            this.onRedraw(page);
-        }
     }
 
     keep(pages: Set<number>) {

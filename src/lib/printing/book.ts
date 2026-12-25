@@ -1,21 +1,21 @@
 // The catalogue as a book: which page is where, and how a turning sheet bends. No drawing here.
 
 export type Page =
-    | { kind: "cover" | "endpaper" | "index" | "colophon" | "inside" | "back" }
+    | { kind: "cover" | "colophon" | "inside" | "back" }
     | { kind: "art" | "info"; design: number };
 
-/** Every page in reading order. Designs always open on a left page, so the total is always even. */
+/** Every page in reading order. The first design is behind the cover, and every design opens on a left page, so the total is always even. */
 export function buildPages(designs: number): Page[] {
     const spreads = Array.from({ length: designs }, (_, design): Page[] => [{ kind: "art", design }, { kind: "info", design }]);
-    return [{ kind: "cover" }, { kind: "endpaper" }, { kind: "index" }, ...spreads.flat(), { kind: "colophon" }, { kind: "inside" }, { kind: "back" }];
+    return [{ kind: "cover" }, ...spreads.flat(), { kind: "colophon" }, { kind: "inside" }, { kind: "back" }];
 }
 
 /** Index of the left page of a design. */
-export const pageOfDesign = (design: number) => 3 + design * 2;
+export const pageOfDesign = (design: number) => 1 + design * 2;
 
-/** Printed page number, or null for the covers and endpapers. */
-export const folio = (page: number, total: number) => (page >= 2 && page <= total - 3 ? page - 1 : null);
-export const folioCount = (total: number) => total - 4;
+/** Printed page number, or null for the covers. */
+export const folio = (page: number, total: number) => (page >= 1 && page <= total - 3 ? page : null);
+export const folioCount = (total: number) => total - 3;
 
 export type Opening = { left: number | null; right: number | null };
 
@@ -23,7 +23,7 @@ export type Opening = { left: number | null; right: number | null };
 export function buildOpenings(total: number, single: boolean): Opening[] {
     if (single) {
         return Array.from({ length: total }, (_, page) => page)
-            .filter(page => page !== 1 && page !== total - 2)
+            .filter(page => page !== total - 2) // the bare inside of the back cover
             .map(right => ({ left: null, right }));
     }
     return Array.from({ length: total / 2 + 1 }, (_, i) => ({ left: i ? i * 2 - 1 : null, right: i * 2 < total ? i * 2 : null }));
