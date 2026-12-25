@@ -24,9 +24,9 @@ type Options = {
     picked: string | null;
 };
 
-const PAPER = { light: "#f2eee4", dark: "#101010" } as const;
+const PAPER = { light: "#f8f6f0", dark: "#101010" } as const;
 const INK = { light: "#121212", dark: "#f2eee4" } as const;
-const TILE = { light: "#e5e0d3", dark: "#1d1d1d" } as const;
+const TILE = { light: "#ebe7dc", dark: "#1d1d1d" } as const;
 const MONO = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
 export const LOGO = "/printing/catalog/logo.webp";
 const SIDE_LABEL: Record<Side, string> = { front: "Mặt trước", back: "Mặt sau" };
@@ -36,7 +36,7 @@ const sansFamily = () => getComputedStyle(document.documentElement).getPropertyV
 /** The page fonts must be there before the first drawing: a canvas does not redraw when a font arrives. */
 export async function loadFonts(sample: string) {
     const family = sansFamily();
-    const fonts = Promise.all([500, 800, 900].map(weight => document.fonts.load(`${weight} 40px ${family}`, sample)));
+    const fonts = Promise.all([500, 700, 800].map(weight => document.fonts.load(`${weight} 40px ${family}`, sample)));
     await Promise.race([fonts, new Promise(resolve => setTimeout(resolve, 2500))]).catch(() => {});
 }
 
@@ -104,23 +104,6 @@ class Pen {
         ctx.letterSpacing = "0px";
     }
 
-    /** Stretches heavy type to exactly fill a box. */
-    stretch(text: string, box: Box, weight = 900) {
-        const { ctx } = this;
-        ctx.save();
-        ctx.font = `${weight} 200px ${this.family}`;
-        ctx.letterSpacing = "-6px";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "alphabetic";
-        const m = ctx.measureText(text);
-        const width = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
-        const height = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
-        ctx.translate(box.x, box.y);
-        ctx.scale(box.w / width, box.h / height);
-        ctx.fillText(text, m.actualBoundingBoxLeft, m.actualBoundingBoxAscent);
-        ctx.restore();
-    }
-
     /** Wrapped text; returns the y below the last line. */
     paragraph(text: string, x: number, y: number, width: number, size: number, weight = 500, leading = 1.35) {
         const { ctx } = this;
@@ -154,34 +137,6 @@ class Pen {
         this.ctx.fillText(text, x, y);
     }
 
-    rule(x: number, y: number, w: number, alpha = 1) {
-        this.ctx.globalAlpha = alpha;
-        this.ctx.fillRect(x, y, w, 2);
-        this.ctx.globalAlpha = 1;
-    }
-
-    barcode(x: number, y: number, w: number, h: number, seed: number) {
-        const next = random(seed);
-        for (let at = 0; at < w;) {
-            const bar = 2 + Math.floor(next() * 4) * 2;
-            this.ctx.fillRect(x + at, y, Math.min(bar, w - at), h);
-            at += bar + 3 + Math.floor(next() * 3) * 2;
-        }
-    }
-
-    /** Printer's crop marks around the artwork. */
-    crops(box: Box) {
-        const { ctx } = this;
-        ctx.save();
-        ctx.globalAlpha = 0.45;
-        for (const [x, dx] of [[box.x, -1], [box.x + box.w, 1]] as const) {
-            for (const [y, dy] of [[box.y, -1], [box.y + box.h, 1]] as const) {
-                ctx.fillRect(dx < 0 ? x - 26 : x + 8, y - 1, 18, 2);
-                ctx.fillRect(x - 1, dy < 0 ? y - 26 : y + 8, 2, 18);
-            }
-        }
-        ctx.restore();
-    }
 }
 
 /** Draws pictures at their own proportions and reports where they landed. */
@@ -195,26 +150,11 @@ function contain(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, bo
     return at;
 }
 
-/** Name broken into lines of similar length for the big type. */
-function nameLines(name: string) {
-    const words = name.split(" ");
-    if (name.length <= 10) return [name];
-    const target = name.length / (name.length > 18 ? 3 : 2);
-    const lines = [""];
-    for (const word of words) {
-        const last = lines[lines.length - 1];
-        if (last && last.length + word.length > target + 2) lines.push(word);
-        else lines[lines.length - 1] = last ? `${last} ${word}` : word;
-    }
-    return lines;
-}
-
 function drawPage(ctx: CanvasRenderingContext2D, index: number, o: Options, onReady: () => void): Hotspot[] {
     const page = o.pages[index];
     const u = o.single ? 1.55 : 1;
     const pen = new Pen(ctx, u);
     const { t } = o;
-    const upper = (text: string) => t(text).toLocaleUpperCase();
     const spots: Hotspot[] = [];
     const load = (src: string) => image(src, onReady);
     const design: PetDesign | null = "design" in page ? petDesigns[page.design] : null;
@@ -222,6 +162,15 @@ function drawPage(ctx: CanvasRenderingContext2D, index: number, o: Options, onRe
     const ground: Ground = design ? design.ground : board ? "dark" : "light";
     const ink = INK[ground];
     const spineLeft = o.single || index % 2 === 0;
+    const button = (box: Box, text: string, mark: string, label: string, action: Action) => {
+        ctx.fillStyle = ink;
+        ctx.fillRect(box.x, box.y, box.w, box.h);
+        ctx.fillStyle = PAPER[ground];
+        const size = pen.fitted(text, box.w - 160, o.single ? 48 : 42);
+        pen.label(text, box.x + 36, box.y + box.h / 2, size);
+        pen.label(mark, box.x + box.w - 36, box.y + box.h / 2, size, 700, "right");
+        spots.push({ ...box, label, action });
+    };
 
     ctx.setTransform(o.scale, 0, 0, o.scale, 0, 0);
     ctx.fillStyle = PAPER[ground];
@@ -229,9 +178,6 @@ function drawPage(ctx: CanvasRenderingContext2D, index: number, o: Options, onRe
     ctx.fillStyle = ink;
 
     if (page.kind === "cover") {
-        pen.mono("INNOIR®", 70, 110, { size: 25 });
-        pen.mono("VOL. 01", 930, 110, { size: 25, align: "right" });
-        pen.rule(70, 140, 860, 0.35);
         const logo = load(LOGO);
         if (logo) {
             const box = { x: 150, y: 500, w: 700, h: 190 };
@@ -247,188 +193,85 @@ function drawPage(ctx: CanvasRenderingContext2D, index: number, o: Options, onRe
             contain(ctx, logo, box);
             ctx.restore();
         }
-        pen.mono("PRINT ARCHIVE", 500, 770, { size: 30, align: "center", track: 0.42 });
-        pen.rule(70, 1060, 860, 0.35);
-        ["PET TRANSFER COLLECTION", "DA NANG, VIETNAM", "2026"].forEach((line, i) => pen.mono(line, 70, 1112 + i * 42 * Math.min(u, 1.25), { size: 23 }));
-        pen.barcode(740, 1090, 190, 90, 2026);
-        pen.mono("INR-PA-01", 930, 1212, { size: 16, align: "right" });
+        pen.mono("PRINT ARCHIVE", 70, 1220, { size: 26 });
+        pen.mono("VOL. 01", 930, 1220, { size: 26, align: "right" });
     }
 
     if (page.kind === "endpaper") {
-        pen.mono("INNOIR® / PRINT ARCHIVE", 70, 110, { size: 21 });
-        ctx.globalAlpha = 0.1;
-        for (let i = 0; i < 5; i++) pen.stretch("INNOIR", { x: 70, y: 200 + i * 130, w: 860, h: 26 + i * 22 });
-        ctx.globalAlpha = 1;
-        pen.paragraph(t("Mỗi hình in là một phần trong kho thiết kế của INNOIR."), 70, 990, 760, 48, 700, 1.3);
-        pen.mono("VOL. 01 — DA NANG, VIETNAM", 70, 1235, { size: 21 });
+        contain(ctx, load(LOGO), { x: 90, y: 90, w: 380, h: 80 });
+        pen.paragraph(t("Mỗi hình in là một phần trong kho thiết kế của INNOIR."), 90, 1040, 800, 60, 700, 1.3);
     }
 
     if (page.kind === "index") {
-        pen.mono("INNOIR® PRINT ARCHIVE", 70, 90);
-        pen.mono("VOL. 01", 930, 90, { align: "right" });
-        pen.stretch("CONTENTS", { x: 70, y: 124, w: 860, h: 118 });
-        pen.mono("/ INDEX", 70, 290, { size: 24 });
-        pen.mono(String(petDesigns.length).padStart(2, "0"), 930, 290, { size: 24, align: "right" });
-        // shortcut: one index page, comfortable up to about 24 designs; the contact sheet has no such limit.
-        const row = Math.min(72, 900 / petDesigns.length);
+        pen.label(t("Mục lục"), 90, 150, 84, 800);
+        // shortcut: one index page, comfortable up to about 20 designs; the contact sheet has no such limit.
+        const row = Math.min(76, 990 / petDesigns.length);
+        const size = Math.min(42, row * 0.64);
         petDesigns.forEach((item, i) => {
-            const y = 318 + i * row;
-            pen.rule(70, y, 860, 0.22);
-            const middle = y + row / 2 + 1;
-            const size = Math.min(o.single ? 38 : 30, row * 0.62);
-            ctx.font = `400 ${size * 0.8}px ${MONO}`;
-            ctx.textBaseline = "middle";
-            ctx.textAlign = "left";
-            ctx.fillText(String(i + 1).padStart(2, "0"), 70, middle);
-            pen.label(item.name, 170, middle, pen.fitted(item.name, 640, size, 800), 800);
-            ctx.font = `400 ${size * 0.8}px ${MONO}`;
-            ctx.textAlign = "right";
+            const y = 240 + i * row;
+            const middle = y + row / 2;
             const target = pageOfDesign(i);
-            ctx.fillText(String(folio(target, o.pages.length)).padStart(3, "0"), 930, middle);
+            pen.label(item.name, 90, middle, pen.fitted(item.name, 700, size, 700), 700);
+            pen.label(String(folio(target, o.pages.length)), 910, middle, size, 500, "right");
             spots.push({ x: 70, y, w: 860, h: row, label: `${item.id} ${item.name}`, action: { type: "goto", page: target } });
         });
-        pen.rule(70, 318 + petDesigns.length * row, 860, 0.22);
     }
 
     if (page.kind === "art" && design) {
         const lead = design.lead ?? "front";
         const src = design[lead] ?? design.front;
-        const img = load(src);
-        const number = String(page.design + 1).padStart(2, "0");
-        pen.mono("INNOIR®", 60, 86);
-        pen.mono(design.id, 940, 86, { align: "right" });
-        let area: Box;
-        if (design.layout === "type") {
-            const lines = nameLines(design.name);
-            const height = 400 / lines.length;
-            lines.forEach((line, i) => pen.stretch(line, { x: 60, y: 130 + i * height, w: 880, h: height - 18 }));
-            area = { x: 90, y: 580, w: 820, h: 560 };
-        } else if (design.layout === "plate") {
-            area = { x: 120, y: 190, w: 760, h: 760 };
-            pen.crops({ x: 80, y: 150, w: 840, h: 840 });
-            const size = pen.fitted(design.name, 700, 60, 900);
-            pen.label(number, 60, 1110, 60 * Math.min(u, 1.2), 900);
-            ctx.textBaseline = "alphabetic";
-            pen.label(design.name, 200, 1110, size, 900);
-            pen.rule(60, 1050, 880);
-        } else {
-            area = { x: 60, y: 140, w: 880, h: 1020 };
-        }
-        const at = contain(ctx, img, area);
-        ctx.fillStyle = ink;
-        pen.mono(`${design.collection} COLLECTION`, 940, 1248, { size: 22, align: "right" });
-        pen.mono(String(folio(index, o.pages.length)).padStart(3, "0"), 60, 1248);
+        const at = contain(ctx, load(src), { x: 80, y: 100, w: 840, h: 1040 });
+        pen.label(String(folio(index, o.pages.length)), 80, 1220, 36, 500);
         spots.push({ ...at, label: `${t("Phóng to")}: ${design.name}`, action: { type: "zoom", src, ground, label: `${design.id} · ${t(SIDE_LABEL[lead])}` } });
     }
 
     if (page.kind === "info" && design) {
-        const number = String(page.design + 1).padStart(2, "0");
-        const buttons = o.single ? 128 : 92;
-        const base = 1200 - buttons;
-        const nameTop = base - 190;
-        pen.mono(`${number} / ${design.name}`, 60, 86, { size: design.name.length > 16 ? 18 : 24 });
-        pen.mono(design.id, 940, 86, { align: "right" });
-        pen.rule(60, 108, 880);
+        const buttons = o.single ? 128 : 116;
+        const base = 1240 - buttons;
+        pen.label(design.name, 80, 106, pen.fitted(design.name, 640, 72, 800), 800);
+        pen.label(design.id, 920, 110, 34, 500, "right");
 
         const tiles = [design, ...(design.variants ?? [])].flatMap((print: Print) =>
             (["front", "back"] as const).flatMap(side => (print[side] ? [{ print, side, src: print[side] }] : [])));
-        const top = 140, bottom = nameTop - 36;
-        const mockupImage = design.mockup ? load(design.mockup) : null;
-        const wide = design.layout === "type";
-        // The finished tee on one side, the separate prints on the other; the side alternates with the layout.
-        const photo: Box = design.layout === "plate" ? { x: 440, y: top, w: 500, h: bottom - top } : { x: 60, y: top, w: wide ? 560 : 500, h: bottom - top };
-        const column: Box = design.layout === "plate"
-            ? { x: 60, y: top, w: 350, h: bottom - top }
-            : { x: photo.x + photo.w + 30, y: top, w: 880 - photo.w - 30, h: bottom - top };
-        if (design.mockup) {
-            ctx.fillStyle = design.ground === "light" ? "#111111" : "#ffffff";
-            ctx.fillRect(photo.x, photo.y, photo.w, photo.h);
-            // Its own backdrop colour, so the picture has no visible frame.
-            if (mockupImage) ctx.drawImage(mockupImage, 4, 4, 1, 1, photo.x, photo.y, photo.w, photo.h);
-            contain(ctx, mockupImage, photo);
-            spots.push({ ...photo, label: `${t("Phóng to")}: ${t("Áo hoàn thiện")}`, action: { type: "zoom", src: design.mockup, ground: design.ground === "light" ? "dark" : "light", label: `${design.id} · ${t("Áo hoàn thiện")}` } });
-        }
-        const caption = 40 * Math.min(u, 1.3);
-        const height = (column.h - 20 * (tiles.length - 1)) / tiles.length;
+        const top = 180, height = base - 24 - top;
+        const each = (height - 20 * (tiles.length - 1)) / tiles.length;
         tiles.forEach(({ print, side, src }, i) => {
-            const y = column.y + i * (height + 20);
-            const box = { x: column.x, y, w: column.w, h: height - caption };
+            const box = { x: 80, w: 840, y: top + i * (each + 20), h: each };
             ctx.fillStyle = print.ground === design.ground ? TILE[ground] : PAPER[print.ground];
             ctx.fillRect(box.x, box.y, box.w, box.h);
-            contain(ctx, load(src), { x: box.x + 28, y: box.y + 24, w: box.w - 56, h: box.h - 48 });
-            const code = print.id === design.id ? "" : `${print.id.slice(design.id.length + 1)} · `;
-            pen.mono(`${code}${upper(SIDE_LABEL[side])}`, box.x, y + height - 6, { size: 22, color: ink, track: 0.04 });
+            contain(ctx, load(src), { x: box.x + 18, y: box.y + 18, w: box.w - 36, h: box.h - 36 });
             spots.push({ ...box, label: `${t("Phóng to")}: ${print.id} ${t(SIDE_LABEL[side])}`, action: { type: "zoom", src, ground: print.ground, label: `${print.id} · ${t(SIDE_LABEL[side])}` } });
         });
 
-        ctx.fillStyle = ink;
-        const lines = design.name.length > 18 ? nameLines(design.name) : [design.name];
-        const each = 112 / lines.length;
-        lines.forEach((line, i) => pen.stretch(line, { x: 60, y: nameTop + i * each, w: 880, h: each - (lines.length > 1 ? 10 : 0) }));
-        pen.mono("PET TRANSFER", 60, base - 26 , { size: 22 });
-        pen.mono("VOL. 01", 940, base - 26, { size: 22, align: "right" });
-
         const chosen = [design, ...(design.variants ?? [])].some(print => print.id === o.picked);
-        const cta = { x: 60, y: base, w: 590, h: buttons };
-        ctx.fillRect(cta.x, cta.y, cta.w, cta.h);
-        ctx.fillStyle = PAPER[ground];
-        const text = upper(chosen ? "Đã chọn" : "Chọn mẫu này");
-        const size = pen.fitted(text, cta.w - 140, o.single ? 40 : 29, 700);
-        pen.label(text, cta.x + 32, cta.y + cta.h / 2, size);
-        pen.label(chosen ? "✓" : "↗", cta.x + cta.w - 32, cta.y + cta.h / 2, size * 1.1, 700, "right");
-        spots.push({ ...cta, label: `${t(chosen ? "Đã chọn" : "Chọn mẫu này")}: ${design.id} ${design.name}`, action: { type: "select", id: design.id } });
-
-        const zoom = { x: 670, y: base, w: 270, h: buttons };
-        ctx.strokeStyle = ctx.fillStyle = ink;
-        ctx.lineWidth = 2;
-        ctx.strokeRect(zoom.x + 1, zoom.y + 1, zoom.w - 2, zoom.h - 2);
-        const zoomText = `${upper("Phóng to")} +`;
-        pen.label(zoomText, zoom.x + zoom.w / 2, zoom.y + zoom.h / 2, pen.fitted(zoomText, zoom.w - 40, o.single ? 36 : 26, 700), 700, "center");
-        const lead = design.lead ?? "front";
-        spots.push({ ...zoom, label: `${t("Phóng to")}: ${design.name}`, action: { type: "zoom", src: design[lead] ?? design.front, ground, label: `${design.id} · ${t(SIDE_LABEL[lead])}` } });
-        pen.mono(String(folio(index, o.pages.length)).padStart(3, "0"), 940, 1256, { align: "right" });
+        const text = t(chosen ? "Đã chọn" : "Chọn mẫu này");
+        button({ x: 80, y: base, w: 840, h: buttons }, text, chosen ? "✓" : "→", `${text}: ${design.id} ${design.name}`, { type: "select", id: design.id });
     }
 
     if (page.kind === "colophon") {
-        pen.mono("INNOIR® PRINT ARCHIVE", 60, 86);
-        pen.mono("END", 940, 86, { align: "right" });
-        pen.stretch("INNOIR", { x: 60, y: 130, w: 880, h: 420 });
-        const y = pen.paragraph(t("Chưa thấy mẫu hợp với bạn?"), 60, 690, 880, 66, 800, 1.2);
-        pen.paragraph(t("Mang thiết kế của bạn tới, tụi mình in giúp."), 60, y + 20, 780, 38, 500, 1.4);
-        const button = { x: 60, y: 1050, w: 700, h: o.single ? 128 : 92 };
-        ctx.fillRect(button.x, button.y, button.w, button.h);
-        ctx.fillStyle = PAPER.light;
-        const text = upper("Tự thiết kế áo");
-        const size = pen.fitted(text, button.w - 140, o.single ? 40 : 29, 700);
-        pen.label(text, button.x + 32, button.y + button.h / 2, size);
-        pen.label("↗", button.x + button.w - 32, button.y + button.h / 2, size * 1.1, 700, "right");
-        spots.push({ ...button, label: t("Tự thiết kế áo"), action: { type: "own" } });
-        pen.mono(String(folio(index, o.pages.length)).padStart(3, "0"), 60, 1256, { color: ink });
+        const y = pen.paragraph(t("Chưa thấy mẫu hợp với bạn?"), 80, 480, 840, 84, 800, 1.2);
+        pen.paragraph(t("Mang thiết kế của bạn tới, tụi mình in giúp."), 80, y + 20, 800, 48, 500, 1.4);
+        const height = o.single ? 128 : 116;
+        button({ x: 80, y: 1240 - height, w: 840, h: height }, t("Tự thiết kế áo"), "→", t("Tự thiết kế áo"), { type: "own" });
     }
 
     if (page.kind === "back") {
         const logo = load(LOGO);
         contain(ctx, logo, { x: 360, y: 590, w: 280, h: 90 });
-        pen.mono("INSIDE THE NOIR", 70, 1200, { size: 21 });
-        pen.barcode(740, 1090, 190, 90, 2026);
-        pen.mono("INR-PA-01", 930, 1212, { size: 16, align: "right" });
     }
 
-    // Paper: grain everywhere, the fall of light into the binding, and a slightly worn outer edge.
-    ctx.fillStyle = ctx.createPattern(grain(), "repeat")!;
-    ctx.fillRect(0, 0, PAGE.w, PAGE.h);
+    // Grain on the boards only: over type and artwork it reads as blur. Then the fall of light into the binding.
+    if (board) {
+        ctx.fillStyle = ctx.createPattern(grain(), "repeat")!;
+        ctx.fillRect(0, 0, PAGE.w, PAGE.h);
+    }
     if (!board || page.kind === "endpaper" || page.kind === "inside") {
-        const fold = ctx.createLinearGradient(spineLeft ? 0 : PAGE.w, 0, spineLeft ? 130 : PAGE.w - 130, 0);
-        fold.addColorStop(0, `rgba(0,0,0,${ground === "light" ? 0.42 : 0.75})`);
-        fold.addColorStop(0.3, `rgba(0,0,0,${ground === "light" ? 0.15 : 0.4})`);
+        const fold = ctx.createLinearGradient(spineLeft ? 0 : PAGE.w, 0, spineLeft ? 75 : PAGE.w - 75, 0);
+        fold.addColorStop(0, `rgba(0,0,0,${ground === "light" ? 0.3 : 0.6})`);
+        fold.addColorStop(0.3, `rgba(0,0,0,${ground === "light" ? 0.1 : 0.3})`);
         fold.addColorStop(1, "rgba(0,0,0,0)");
         ctx.fillStyle = fold;
         ctx.fillRect(0, 0, PAGE.w, PAGE.h);
-    }
-    if (ground === "light") {
-        ctx.strokeStyle = "rgba(140,112,66,0.16)";
-        ctx.lineWidth = 10;
-        ctx.strokeRect(0, 0, PAGE.w, PAGE.h);
     }
     return spots;
 }
@@ -479,11 +322,4 @@ export class PageStore {
     keep(pages: Set<number>) {
         for (const page of this.sheets.keys()) if (!pages.has(page)) this.sheets.delete(page);
     }
-}
-
-/** The closed book on the service page uses the same drawing as the real cover. */
-export function drawCover(canvas: HTMLCanvasElement, scale: number, onReady: () => void) {
-    canvas.width = PAGE.w * scale;
-    canvas.height = PAGE.h * scale;
-    drawPage(canvas.getContext("2d")!, 0, { pages: [{ kind: "cover" }], scale, single: false, t: text => text, picked: null }, onReady);
 }

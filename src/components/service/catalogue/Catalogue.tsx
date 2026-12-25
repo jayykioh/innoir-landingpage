@@ -1,20 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { useLenis } from "lenis/react";
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Contrast, LayoutGrid, Maximize, Minimize, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Contrast, LayoutGrid, Maximize, Minimize, X } from "lucide-react";
 import { useMarket } from "@/components/Market";
 import { findPrint, petDesigns, thumb, type Ground, type Pick, type PickSide } from "@/data/printing";
-import { buildOpenings, buildPages, folio, folioCount, openingOf, pageOfDesign } from "@/lib/printing/book";
-import { siteConfig } from "@/lib/site";
+import { buildOpenings, buildPages, openingOf, pageOfDesign } from "@/lib/printing/book";
 import type BookScene from "./BookScene";
 import { loadFonts, PageStore, RATIO, type Action, type Hotspot } from "./pageArt";
 
 const PAGES = buildPages(petDesigns.length);
 const TOTAL = PAGES.length;
-/** Heights of the bars above and below the book: a turning page may rise behind them. */
+/** Room above and below the book that a turning or tilted page may rise into. */
 const HEADROOM = 56;
 const FOOTROOM = 64;
+/** An inline book narrower than this shows one page at a time; CatalogueLauncher changes its shape at the same width. */
+const INLINE_SPREAD = 520;
 const MEMORY = "innoir-catalogue";
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
 const ICON = `grid size-11 cursor-pointer place-items-center text-white/70 transition-colors hover:text-white ${FOCUS}`;
@@ -43,25 +44,25 @@ function remember(patch: Partial<Memory>) {
 }
 
 type Props = {
-    /** Design to open at; without it the book opens where it was left. */
-    design?: number | null;
-    onClose: () => void;
+    /** The book lies on the page itself instead of filling the screen. */
+    inline?: boolean;
+    onClose?: () => void;
     onContinue: (pick: Pick | null) => void;
 };
 type Zoom = { src: string; ground: Ground; label: string };
 type Placed = Hotspot & { css: { left: number; top: number; width: number; height: number } };
 
-export default function Catalogue({ design = null, onClose, onContinue }: Props) {
+export default function Catalogue({ inline = false, onClose, onContinue }: Props) {
     const { t, market } = useMarket();
     const lenis = useLenis();
     const dialog = useRef<HTMLDialogElement>(null);
     const shell = useRef<HTMLDivElement>(null);
     const stage = useRef<HTMLDivElement>(null);
     const mount = useRef<HTMLDivElement>(null);
-    const book = useRef<{ go: (at: number) => void; step: (by: 1 | -1) => void; scene: BookScene | null; store: PageStore } | null>(null);
+    const book = useRef<{ go: (page: number) => void; step: (by: 1 | -1) => void; scene: BookScene | null; store: PageStore } | null>(null);
     const dragged = useRef(false);
 
-    const [page, setPage] = useState(() => (design === null ? recall().page : pageOfDesign(design)));
+    const [page, setPage] = useState(() => recall().page);
     const pageRef = useRef(page);
     const [single, setSingle] = useState<boolean | null>(null);
     const [plain, setPlain] = useState(false);
@@ -75,7 +76,8 @@ export default function Catalogue({ design = null, onClose, onContinue }: Props)
     const [full, setFull] = useState(false);
 
     useEffect(() => {
-        const element = dialog.current!;
+        const element = dialog.current;
+        if (!element) return;
         element.showModal();
         lenis?.stop(); // the page must not scroll behind the book
         return () => {
@@ -85,7 +87,7 @@ export default function Catalogue({ design = null, onClose, onContinue }: Props)
     }, [lenis]);
 
     useEffect(() => {
-        const watch = new ResizeObserver(([{ contentRect: { width, height } }]) => setSingle(width < 700 || width / height < 1.1));
+        const watch = new ResizeObserver(([{ contentRect: { width, height } }]) => setSingle(inline ? width < INLINE_SPREAD : width < 700 || width / height < 1.1));
         watch.observe(stage.current!);
         const sync = () => setFull(Boolean(document.fullscreenElement));
         document.addEventListener("fullscreenchange", sync);
@@ -93,7 +95,8 @@ export default function Catalogue({ design = null, onClose, onContinue }: Props)
             watch.disconnect();
             document.removeEventListener("fullscreenchange", sync);
         };
-    }, []);
+    }, [inline]);
+
 
     const locale = market.locale;
     const translate = useRef(t);
@@ -106,7 +109,9 @@ export default function Catalogue({ design = null, onClose, onContinue }: Props)
         const area = stage.current!;
         const openings = buildOpenings(TOTAL, single);
         const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const ratio = Math.min(devicePixelRatio, 2);
+        // At least two dots per pixel, so type stays sharp on a tilted page; capped so a full screen does not choke the GPU.
+        const sharp = Math.sqrt(6e6 / (area.clientWidth * (area.clientHeight + HEADROOM + FOOTROOM)));
+        const ratio = Math.min(Math.max(devicePixelRatio, 2), 3, Math.max(sharp, 1));
         let cancelled = false;
         let clean = () => {};
 
@@ -117,9 +122,13 @@ export default function Catalogue({ design = null, onClose, onContinue }: Props)
             ]);
             if (cancelled) return;
 
+            if (!module && !plain) {
+                setPlain(true);
+                return;
+            }
             const width = area.clientWidth, height = area.clientHeight;
             const pageWidth = Math.min(height / RATIO, width / (single ? 1 : 2));
-            const scale = Math.min(Math.max((pageWidth * ratio * 1.1) / 1000, 0.8), 1.7);
+            const scale = Math.min(Math.max((pageWidth * ratio * 1.4) / 1000, 1), 2);
             let at = openingOf(openings, pageRef.current);
             let scene: BookScene | null = null;
             let resting = true;
@@ -163,6 +172,11 @@ export default function Catalogue({ design = null, onClose, onContinue }: Props)
                         onRest: rest,
                         onMove: () => { resting = false; setSpots([]); },
                         onLost: () => setPlain(true),
+                        onSpot: (index, x, y, run) => {
+                            const spot = store.get(index).spots.findLast(({ x: left, y: top, w, h }) => x >= left && x <= left + w && y >= top && y <= top + h);
+                            if (spot && run) perform.current(spot.action);
+                            return Boolean(spot);
+                        },
                     });
                     holder.append(canvas);
                 } catch {
@@ -172,7 +186,7 @@ export default function Catalogue({ design = null, onClose, onContinue }: Props)
             }
             if (scene) {
                 const live = scene;
-                book.current = { scene: live, store, go: to => live.go(to), step: by => live.step(by) };
+                book.current = { scene: live, store, go: to => live.go(openingOf(openings, to)), step: by => live.step(by) };
             } else {
                 show = () => {
                     const { left, right } = openings[at];
@@ -190,7 +204,7 @@ export default function Catalogue({ design = null, onClose, onContinue }: Props)
                     show();
                     rest(at);
                 };
-                book.current = { scene: null, store, go, step: by => go(at + by) };
+                book.current = { scene: null, store, go: to => go(openingOf(openings, to)), step: by => go(at + by) };
             }
 
             const fit = () => {
@@ -225,11 +239,11 @@ export default function Catalogue({ design = null, onClose, onContinue }: Props)
         book.current?.store.pick(next?.id ?? null);
     }, []);
 
-    const jump = (target: number) => {
+    const jump = (to: number) => {
         setContents(false);
         setZoom(null);
         setSheet(false);
-        book.current?.go(openingOf(buildOpenings(TOTAL, Boolean(single)), target));
+        book.current?.go(to);
     };
 
     const act = (action: Action) => {
@@ -243,6 +257,9 @@ export default function Catalogue({ design = null, onClose, onContinue }: Props)
         }
     };
 
+    const perform = useRef(act);
+    useEffect(() => { perform.current = act; });
+
     const toggleFull = () => {
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
         else shell.current?.requestFullscreen().catch(() => {});
@@ -252,7 +269,7 @@ export default function Catalogue({ design = null, onClose, onContinue }: Props)
         if (zoom) setZoom(null);
         else if (contents) setContents(false);
         else if (sheet) setSheet(false);
-        else onClose();
+        else onClose?.();
     };
 
     const keys = (event: KeyboardEvent) => {
@@ -280,14 +297,12 @@ export default function Catalogue({ design = null, onClose, onContinue }: Props)
             event.currentTarget.setPointerCapture(event.pointerId);
         },
         onPointerUp: (event: PointerEvent) => {
-            const onButton = (event.target as HTMLElement).closest("button");
             if (!scene() && swipe.current !== null && Math.abs(event.clientX - swipe.current) > 48) {
                 dragged.current = true;
                 book.current?.step(event.clientX < swipe.current ? 1 : -1);
             }
             swipe.current = null;
-            // A tap on a printed button belongs to the button, not to the page under it.
-            scene()?.up(event.nativeEvent, Boolean(onButton) && !dragged.current);
+            if (scene()?.up(event.nativeEvent)) dragged.current = true;
         },
         onPointerCancel: (event: PointerEvent) => { swipe.current = null; scene()?.up(event.nativeEvent, true); },
         onPointerLeave: () => scene()?.leave(),
@@ -297,34 +312,27 @@ export default function Catalogue({ design = null, onClose, onContinue }: Props)
             event.stopPropagation();
             event.preventDefault();
         },
+        // The buttons over the page only serve the keyboard; a pointer hits what is really printed under it.
+        onClick: (event: MouseEvent) => {
+            if (!(event.target as HTMLElement).closest("button")) scene()?.tap(event.nativeEvent);
+        },
     };
 
-    // Page numbers come from the pages themselves.
-    const openings = buildOpenings(TOTAL, Boolean(single));
-    const opening = openings[openingOf(openings, page)];
-    const count = String(folioCount(TOTAL)).padStart(2, "0");
-    const numbers = [opening.left, opening.right].flatMap(index => (index === null ? [] : folio(index, TOTAL) ?? [])).map(n => String(n).padStart(2, "0"));
     const first = page === 0, last = page === TOTAL - 1;
     const current = PAGES[page];
     const shown = "design" in current ? petDesigns[current.design] : null;
 
-    const arrow = (by: 1 | -1, className: string, icon: ReactNode) => (
-        <button type="button" onClick={() => book.current?.step(by)} disabled={by < 0 ? first : last}
-            aria-label={t(by < 0 ? "Trang trước" : "Trang tiếp theo")} className={`${className} cursor-pointer transition-colors disabled:pointer-events-none disabled:opacity-20 ${FOCUS}`}>
-            {icon}
+    const arrow = (by: 1 | -1) => (
+        <button type="button" onClick={() => book.current?.step(by)} disabled={by < 0 ? first : last} aria-label={t(by < 0 ? "Trang trước" : "Trang tiếp theo")}
+            className={`absolute top-1/2 z-10 grid size-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-black/55 text-white/80 transition-colors hover:bg-white hover:text-black disabled:pointer-events-none disabled:opacity-0 ${by < 0 ? "left-0 max-sm:-left-3" : "right-0 max-sm:-right-3"} ${inline ? "" : "sm:mx-4"} ${FOCUS}`}>
+            {by < 0 ? <ChevronLeft size={26} strokeWidth={1.5} aria-hidden="true" /> : <ChevronRight size={26} strokeWidth={1.5} aria-hidden="true" />}
         </button>
     );
 
-    return (
-        <dialog
-            ref={dialog}
-            onCancel={event => { event.preventDefault(); back(); }}
-            onClose={() => { if (!dialog.current?.open) onClose(); }}
-            onKeyDown={keys}
-            aria-label={`INNOIR Print Archive, ${t("catalogue hình in PET")}`}
-            className="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-transparent p-0 text-white backdrop:bg-black"
-        >
-            <div ref={shell} className="relative grid size-full grid-rows-[auto_minmax(0,1fr)_auto] bg-[radial-gradient(90%_80%_at_36%_28%,#3a3a39_0%,#1d1d1d_48%,#0b0b0b_100%)] motion-safe:animate-[catalogue-in_0.5s_ease-out]">
+    const label = `INNOIR Print Archive, ${t("catalogue hình in PET")}`;
+    const content = (
+        <div ref={shell} className={`relative grid size-full ${inline ? "" : "grid-rows-[auto_minmax(0,1fr)] pb-6 max-sm:px-3 bg-[#161616] motion-safe:animate-[catalogue-in_0.5s_ease-out]"}`}>
+            {!inline && (
                 <div className="z-10 flex h-14 items-center justify-between pr-1 pl-4 md:pr-4 md:pl-6">
                     <p className="font-mono text-xs tracking-widest text-white/80 uppercase">INNOIR® / Print Archive</p>
                     <div className="flex">
@@ -337,62 +345,63 @@ export default function Catalogue({ design = null, onClose, onContinue }: Props)
                         <button type="button" onClick={onClose} aria-label={t("Đóng catalogue")} title={t("Đóng catalogue")} className={ICON}><X size={24} strokeWidth={1.5} aria-hidden="true" /></button>
                     </div>
                 </div>
+            )}
 
-                <div ref={stage} className="relative touch-none select-none" {...pointer}>
-                    <div ref={mount} aria-hidden="true" className={`absolute inset-0 transition-opacity duration-500 ${ready ? "opacity-100" : "opacity-0"}`} />
-                    {!ready && <p role="status" className="absolute inset-0 grid place-items-center font-mono text-xs tracking-widest text-white/60 uppercase">{t("Đang mở sách")}</p>}
-                    {spots.map((spot, i) => (
-                        <button key={`${page}-${i}`} type="button" onClick={() => act(spot.action)} aria-label={spot.label} style={spot.css}
-                            className={`absolute focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#3b82f6] ${spot.action.type === "zoom" ? "cursor-zoom-in" : "cursor-pointer"} ${spot.action.type === "zoom" ? "" : "hover:bg-[#8883] active:bg-[#8886]"}`} />
-                    ))}
-                    {single === false && (
-                        <>
-                            {arrow(-1, "absolute top-1/2 left-3 z-10 grid size-12 -translate-y-1/2 place-items-center border border-white/15 bg-black/45 text-white/80 backdrop-blur-sm hover:border-white hover:text-white", <ChevronLeft size={26} strokeWidth={1.25} aria-hidden="true" />)}
-                            {arrow(1, "absolute top-1/2 right-3 z-10 grid size-12 -translate-y-1/2 place-items-center border border-white/15 bg-black/45 text-white/80 backdrop-blur-sm hover:border-white hover:text-white", <ChevronRight size={26} strokeWidth={1.25} aria-hidden="true" />)}
-                        </>
-                    )}
-                </div>
-
-                <div className="z-10 flex h-16 items-center justify-center gap-1 px-2 max-sm:has-[[data-pick]]:justify-between sm:gap-4 pb-[env(safe-area-inset-bottom)]">
-                    {arrow(-1, "grid size-12 place-items-center text-white/70 hover:text-white", <ArrowLeft size={20} strokeWidth={1.5} aria-hidden="true" />)}
-                    <p aria-live="polite" className="min-w-28 text-center sm:min-w-44 font-mono text-sm tracking-widest text-white/85 tabular-nums">
-                        {numbers.length ? `${numbers.join(" — ")} / ${count}` : t(last ? "Bìa sau" : "Bìa")}
-                        {shown && <span className="sr-only">: {shown.id} {shown.name}</span>}
-                    </p>
-                    {arrow(1, "grid size-12 place-items-center text-white/70 hover:text-white", <ArrowRight size={20} strokeWidth={1.5} aria-hidden="true" />)}
-                    {pick && !sheet && (
-                        <button type="button" data-pick onClick={() => setSheet(true)} className={`cursor-pointer border border-white/30 bg-black/60 px-3 py-2.5 font-mono text-xs tracking-wide hover:border-white sm:absolute sm:right-6 ${FOCUS}`}>
-                            ✓ {pick.id}
-                        </button>
-                    )}
-                </div>
-
-                {sheet && pick && <Choice pick={pick} onPick={choose} onClose={() => setSheet(false)} onContinue={() => onContinue(pick)} />}
-
-                {contents && (
-                    <div role="dialog" aria-label={t("Mục lục")} data-lenis-prevent className="absolute inset-0 z-30 overflow-y-auto overscroll-contain bg-[#0b0b0b]">
-                        <div className="sticky top-0 z-10 flex h-14 items-center justify-between bg-[#0b0b0b] pr-1 pl-4 md:pr-4 md:pl-6">
-                            <p className="font-mono text-xs tracking-widest uppercase">{t("Mục lục")}</p>
-                            <button type="button" autoFocus onClick={() => setContents(false)} aria-label={t("Đóng mục lục")} className={ICON}><X size={24} strokeWidth={1.5} aria-hidden="true" /></button>
-                        </div>
-                        <ol className="grid grid-cols-2 gap-x-3 gap-y-2 px-4 pb-10 sm:grid-cols-3 md:px-6 lg:grid-cols-5">
-                            {petDesigns.map((item, i) => (
-                                <li key={item.id}>
-                                    <button type="button" onClick={() => jump(pageOfDesign(i))} className={`group block w-full cursor-pointer text-left ${FOCUS}`}>
-                                        <span className={`relative block aspect-[4/3] ${GROUND[item.ground]} ${item.ground === "dark" ? "border border-white/10" : ""}`}>
-                                            {/* eslint-disable-next-line @next/next/no-img-element -- already a small preview */}
-                                            <img src={thumb(item[item.lead ?? "front"] ?? item.front)} alt="" loading="lazy" className="absolute inset-0 size-full object-contain p-5 transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none" />
-                                        </span>
-                                        <span className="flex gap-3 py-3 text-sm leading-tight font-bold"><span className="font-mono font-normal text-white/60">{String(i + 1).padStart(2, "0")}</span>{item.name}</span>
-                                    </button>
-                                </li>
-                            ))}
-                        </ol>
-                    </div>
-                )}
-
-                {zoom && <ZoomView key={zoom.src} zoom={zoom} onClose={() => setZoom(null)} />}
+            <div ref={stage} className={`relative select-none ${inline ? "touch-pan-y" : "touch-none"}`} {...pointer}>
+                <div ref={mount} aria-hidden="true" className={`absolute inset-0 transition-opacity duration-500 ${ready ? "opacity-100" : "opacity-0"}`} />
+                {!ready && <p role="status" className="absolute inset-0 grid place-items-center font-mono text-xs tracking-widest text-white/60 uppercase">{t("Đang mở sách")}</p>}
+                {spots.map((spot, i) => (
+                    <button key={`${page}-${i}`} type="button" onClick={() => act(spot.action)} aria-label={spot.label} style={spot.css}
+                        className={`absolute focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#3b82f6] ${plain ? "" : "pointer-events-none"} ${spot.action.type === "zoom" ? "cursor-zoom-in" : "cursor-pointer"} ${spot.action.type === "zoom" ? "" : "hover:bg-[#8883] active:bg-[#8886]"}`} />
+                ))}
             </div>
+
+            {arrow(-1)}
+            {arrow(1)}
+            <p aria-live="polite" className="sr-only">
+                {shown ? `${shown.id} ${shown.name}` : t(first ? "Bìa" : last ? "Bìa sau" : page === 2 ? "Mục lục" : "Tự thiết kế áo")}
+            </p>
+
+            {sheet && pick && <Choice pick={pick} onPick={choose} onClose={() => setSheet(false)} onContinue={() => { setSheet(false); onContinue(pick); }} />}
+
+            {contents && (
+                <div role="dialog" aria-label={t("Mục lục")} data-lenis-prevent className="absolute inset-0 z-30 overflow-y-auto overscroll-contain bg-[#0b0b0b]">
+                    <div className="sticky top-0 z-10 flex h-14 items-center justify-between bg-[#0b0b0b] pr-1 pl-4 md:pr-4 md:pl-6">
+                        <p className="font-mono text-xs tracking-widest uppercase">{t("Mục lục")}</p>
+                        <button type="button" autoFocus onClick={() => setContents(false)} aria-label={t("Đóng mục lục")} className={ICON}><X size={24} strokeWidth={1.5} aria-hidden="true" /></button>
+                    </div>
+                    <ol className="grid grid-cols-2 gap-x-3 gap-y-2 px-4 pb-10 sm:grid-cols-3 md:px-6 lg:grid-cols-5">
+                        {petDesigns.map((item, i) => (
+                            <li key={item.id}>
+                                <button type="button" onClick={() => jump(pageOfDesign(i))} className={`group block w-full cursor-pointer text-left ${FOCUS}`}>
+                                    <span className={`relative block aspect-[4/3] ${GROUND[item.ground]} ${item.ground === "dark" ? "border border-white/10" : ""}`}>
+                                        {/* eslint-disable-next-line @next/next/no-img-element -- already a small preview */}
+                                        <img src={thumb(item[item.lead ?? "front"] ?? item.front)} alt="" loading="lazy" className="absolute inset-0 size-full object-contain p-5 transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none" />
+                                    </span>
+                                    <span className="flex gap-3 py-3 text-sm leading-tight font-bold"><span className="font-mono font-normal text-white/60">{String(i + 1).padStart(2, "0")}</span>{item.name}</span>
+                                </button>
+                            </li>
+                        ))}
+                    </ol>
+                </div>
+            )}
+
+            {zoom && <ZoomView key={zoom.src} zoom={zoom} onClose={() => setZoom(null)} />}
+        </div>
+    );
+
+    if (inline) return <section aria-label={label} onKeyDown={keys} className="absolute inset-0">{content}</section>;
+
+    return (
+        <dialog
+            ref={dialog}
+            onCancel={event => { event.preventDefault(); back(); }}
+            onClose={() => { if (!dialog.current?.open) onClose?.(); }}
+            onKeyDown={keys}
+            aria-label={label}
+            className="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-transparent p-0 text-white backdrop:bg-black"
+        >
+            {content}
         </dialog>
     );
 }
@@ -403,7 +412,6 @@ function Choice({ pick, onPick, onClose, onContinue }: { pick: Pick; onPick: (pi
     const versions = petDesigns.filter(item => [item, ...(item.variants ?? [])].some(version => version.id === pick.id)).flatMap(item => [item, ...(item.variants ?? [])]);
     const sides: PickSide[] = print.back ? ["both", "front", "back"] : ["front"];
     const faces = (["front", "back"] as const).filter(side => print[side] && (pick.side === side || pick.side === "both"));
-    const message = `${t("Chào INNOIR, mình thích mẫu in này:")} ${print.id} ${print.name} (${t(SIDE_LABEL[pick.side])})`;
 
     return (
         <section aria-label={t("Mẫu đã chọn")} className="absolute inset-x-0 bottom-0 z-20 max-h-full overflow-y-auto border-t border-white/20 bg-[#0b0b0b] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-24px_60px_#0009] motion-safe:animate-[catalogue-sheet_0.35s_cubic-bezier(0.2,0.8,0.2,1)] md:inset-x-auto md:right-6 md:bottom-6 md:w-[26rem] md:border md:p-5">
@@ -451,7 +459,6 @@ function Choice({ pick, onPick, onClose, onContinue }: { pick: Pick; onPick: (pi
             )}
             <button type="button" onClick={onContinue} className={`${BUTTON} mt-4 w-full bg-white text-black hover:bg-zinc-300`}>{t("Tiếp tục thiết kế áo")}</button>
             <div className="mt-2 flex items-center justify-between gap-4 text-sm">
-                <a href={`${siteConfig.social.whatsapp.url}?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer" className={`flex min-h-11 items-center underline underline-offset-4 ${FOCUS}`}>{t("Gửi mã mẫu cho shop")}</a>
                 <button type="button" onClick={() => { onPick(null); onClose(); }} className={`min-h-11 cursor-pointer text-white/70 underline underline-offset-4 hover:text-white ${FOCUS}`}>{t("Bỏ chọn")}</button>
             </div>
         </section>

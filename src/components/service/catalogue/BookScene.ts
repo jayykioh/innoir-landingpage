@@ -11,7 +11,11 @@ const OVERHANG = 0.018; // the boards stick out past the paper
 const LAYERS = 7; // visible sheet edges per side
 const FOV = 26;
 const TILT = 0.17;
+const LEAN = 0.56; // a closed book stands turned, showing its paper edge
 const TAP = 8; // px a press may wander and still be a tap
+const HOLD = 260; // ms of holding still before a press turns the book instead of a page
+const YAW = 0.95; // furthest the hand can turn the book, in radians
+const PITCH = 0.6;
 
 type Turn = {
     lo: number;
@@ -36,6 +40,8 @@ type Options = {
     onRest: (at: number) => void;
     onMove: () => void;
     onLost: () => void;
+    /** What is printed at this point of a page: a tap runs it, otherwise it only answers whether there is anything. */
+    onSpot: (page: number, x: number, y: number, run: boolean) => boolean;
 };
 
 /** A sheet of paper: a grid whose cross-section is recomputed when it bends. */
@@ -145,6 +151,7 @@ export default class BookScene {
     private renderer: THREE.WebGLRenderer;
     private scene = new THREE.Scene();
     private camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 40);
+    private stand = new THREE.Group(); // book, shadow and ground, turned together by the pointer
     private book = new THREE.Group();
     private textures = new Map<number, THREE.CanvasTexture>();
     private bump = clothBump();
@@ -162,7 +169,11 @@ export default class BookScene {
     private last: number;
     private turn: Turn | null = null;
     private goal: number | null = null;
-    private press: { id: number; x: number; y: number; bookX: number; bookY: number; moved: boolean; from: number } | null = null;
+    private press: { id: number; x: number; y: number; bookX: number; bookY: number; moved: boolean; from: number; orbit: { x: number; y: number; yaw: number; pitch: number } | null } | null = null;
+    private hold = 0;
+    private view = { yaw: 0, pitch: 0 };
+    private held = { yaw: 0, pitch: 0 }; // where the hand left the book
+    private lean = { yaw: 0, pitch: 0 }; // how far it follows the pointer
     private pullTo = 0;
     private time = 0;
     private size = { w: 1, h: 1, top: 0 };
@@ -175,6 +186,7 @@ export default class BookScene {
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type = THREE.PCFShadowMap;
         canvas.addEventListener("webglcontextlost", this.lost);
+        canvas.addEventListener("touchmove", this.still, { passive: false });
 
         const key = new THREE.DirectionalLight("#fffaf0", 2.5);
         key.position.set(-2.2, 2.4, 4.6);
@@ -184,7 +196,8 @@ export default class BookScene {
         key.shadow.bias = -0.0006;
         key.shadow.normalBias = 0.012;
         Object.assign(key.shadow.camera, { left: -1.7, right: 1.7, top: 1.5, bottom: -1.5, near: 1, far: 10 });
-        this.scene.add(key, new THREE.AmbientLight("#ffffff", 0.95), this.book);
+        this.scene.add(key, new THREE.AmbientLight("#ffffff", 1.15), this.stand);
+        this.stand.add(this.book);
 
         const page = (paper: Paper, side: THREE.Side) => {
             const mesh = new THREE.Mesh(paper.geometry, new THREE.MeshLambertMaterial({ side }));
@@ -224,14 +237,18 @@ export default class BookScene {
         const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.ShadowMaterial({ opacity: 0.5 }));
         floor.position.z = -BOARD - 0.004;
         floor.receiveShadow = true;
-        this.book.add(this.shadow);
-        this.scene.add(floor);
+        this.stand.add(this.shadow, floor);
         this.pose();
     }
 
     private lost = (event: Event) => {
         event.preventDefault();
         if (!this.disposed) this.o.onLost();
+    };
+
+    /** While a finger turns the book, the page underneath must not scroll. */
+    private still = (event: TouchEvent) => {
+        if (this.press?.orbit && event.cancelable) event.preventDefault();
     };
 
     // ---- pages ----
@@ -368,8 +385,9 @@ export default class BookScene {
             // The block starts beyond the slope into the binding, except when the book is shut.
             const inset = closed > 0.5 ? 0.004 : 0.2;
             const depth = Math.max(tall * 0.9 - 0.003, 0.001);
-            block.scale.set(1 - inset - 0.006, RATIO - 0.004, depth);
-            block.position.set(sign * (inset + (1 - inset) / 2 - 0.004), 0, depth / 2);
+            const out = 0.012 * closed; // shut, the paper comes out to the boards so its edge shows
+            block.scale.set(1 - inset - 0.006 + out, RATIO - 0.004, depth);
+            block.position.set(sign * (inset + (1 - inset + out) / 2 - 0.004), 0, depth / 2);
             this.layers[side].forEach(({ paper, mesh }, i) => {
                 const share = (i + 0.5) / LAYERS;
                 mesh.visible = show && closed < 0.5 && tall > THICK * 0.06;
@@ -380,11 +398,14 @@ export default class BookScene {
 
         // A closed book sits in the middle; an open one is centred on its spine.
         const shift = single ? -0.5 : k <= 1 ? -0.5 * (1 - k) : k >= last - 1 ? 0.5 * (k - last + 1) : 0;
-        this.book.position.x = shift;
+        const lean = Math.max(1 - k, 0);
+        this.book.rotation.set(0, -LEAN * lean, -0.04 * lean);
+        this.book.position.set(shift, 0, 0.03 * lean);
         const spread = single || first || end ? 1 : 2;
         this.shadow.scale.set(spread * 1.78 + 0.1, RATIO * 1.86, 1);
-        this.shadow.position.set(single || k < 0.5 ? 0.52 : k > last - 0.5 ? -0.48 : 0.02, -0.04, -BOARD - 0.002);
-        this.book.updateMatrixWorld(true);
+        this.shadow.position.set(shift + (single || k < 0.5 ? 0.52 : k > last - 0.5 ? -0.48 : 0.02), -0.04, -BOARD - 0.002);
+        this.stand.rotation.set(this.view.pitch, this.view.yaw, 0);
+        this.stand.updateMatrixWorld(true);
     }
 
     // ---- motion ----
@@ -431,6 +452,12 @@ export default class BookScene {
                     moving = false; // the corner is held up by the pointer: nothing to animate
                 }
             }
+        }
+        const follow = 1 - Math.exp(-dt * (this.press?.orbit ? 18 : 6));
+        for (const axis of ["yaw", "pitch"] as const) {
+            const left = this.held[axis] + this.lean[axis] - this.view[axis];
+            this.view[axis] += Math.abs(left) < 0.0005 ? left : left * follow;
+            if (Math.abs(left) >= 0.0005) moving = true;
         }
         this.pose();
         this.renderer.render(this.scene, this.camera);
@@ -508,9 +535,11 @@ export default class BookScene {
     private ray = new THREE.Raycaster();
     private plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -THICK / 2);
     private hit = new THREE.Vector3();
-    private locate(event: PointerEvent) {
+    private toStand = new THREE.Matrix4();
+    private locate(event: MouseEvent) {
         const box = this.canvas.getBoundingClientRect();
         this.ray.setFromCamera(new THREE.Vector2(((event.clientX - box.left) / box.width) * 2 - 1, 1 - ((event.clientY - box.top) / box.height) * 2), this.camera);
+        this.ray.ray.applyMatrix4(this.toStand.copy(this.stand.matrixWorld).invert());
         if (!this.ray.ray.intersectPlane(this.plane, this.hit)) return { x: 9, y: 9 };
         return { x: this.hit.x - this.book.position.x, y: this.hit.y / RATIO + 0.5 };
     }
@@ -518,7 +547,22 @@ export default class BookScene {
     down(event: PointerEvent) {
         if (event.button || this.press) return;
         const { x, y } = this.locate(event);
-        this.press = { id: event.pointerId, x: event.clientX, y: event.clientY, bookX: x, bookY: y, moved: false, from: 0 };
+        this.press = { id: event.pointerId, x: event.clientX, y: event.clientY, bookX: x, bookY: y, moved: false, from: 0, orbit: null };
+        clearTimeout(this.hold);
+        this.hold = window.setTimeout(() => this.orbit(event.clientX, event.clientY), HOLD);
+    }
+
+    /** From here on the hand turns the whole book. */
+    private orbit(x: number, y: number) {
+        if (!this.press) return;
+        this.press.moved = true;
+        // Continue from what is on screen, so picking the book up does not make it jump.
+        this.held = { ...this.view };
+        this.lean = { yaw: 0, pitch: 0 };
+        this.press.orbit = { x, y, ...this.held };
+        if (this.turn?.peelTo) this.turn.peelTo = 0;
+        this.canvas.style.cursor = "move";
+        this.wake();
     }
 
     /** True once the press has become a drag. */
@@ -533,7 +577,18 @@ export default class BookScene {
         if (!press.moved) {
             if (Math.hypot(dx, event.clientY - press.y) < TAP) return false;
             press.moved = true;
-            this.grab(Math.sign(dx));
+            clearTimeout(this.hold);
+            const upright = event.pointerType === "mouse" && Math.abs(event.clientY - press.y) > Math.abs(dx);
+            if (upright || !this.grab(Math.sign(dx))) this.orbit(event.clientX, event.clientY);
+        }
+        if (press.orbit) {
+            const limit = (value: number, most: number) => Math.min(Math.max(value, -most), most);
+            this.held = {
+                yaw: limit(press.orbit.yaw + (event.clientX - press.orbit.x) * 0.005, YAW),
+                pitch: limit(press.orbit.pitch + (event.clientY - press.orbit.y) * 0.004, PITCH),
+            };
+            this.wake();
+            return true;
         }
         if (press.from && this.turn?.target === null) {
             const { x } = this.locate(event);
@@ -546,15 +601,16 @@ export default class BookScene {
         return true;
     }
 
-    private grab(direction: number) {
+    /** Takes hold of a page; false when there is none to turn that way. */
+    private grab(direction: number): boolean {
         const press = this.press!;
         const { single } = this.o;
         const ahead = direction < 0;
         const inside = Math.abs(press.bookX) < 1.12 && (single || this.at === 0 || this.at === this.last || (ahead ? press.bookX > 0 : press.bookX < 0));
-        if (!direction || !inside) return;
+        if (!direction || !inside || press.bookY < -0.04 || press.bookY > 1.04) return false;
         const caught = this.turn && this.turn.target !== this.home(this.turn);
         const to = this.at + (ahead ? 1 : -1);
-        if (!caught && (to < 0 || to > this.last)) return;
+        if (!caught && (to < 0 || to > this.last)) return false;
         const y = Math.min(Math.max(press.bookY, 0), 1);
         const turn = caught ? this.turn! : this.open(to, y);
         turn.grab = y;
@@ -567,11 +623,14 @@ export default class BookScene {
         this.canvas.style.cursor = "grabbing";
         this.o.onMove();
         this.wake();
+        return true;
     }
 
-    up(event: PointerEvent, cancelled = false) {
+    /** True when the press was more than a tap. */
+    up(event: PointerEvent, cancelled = false): boolean {
         const { press, turn } = this;
-        if (!press || press.id !== event.pointerId) return;
+        if (!press || press.id !== event.pointerId) return false;
+        clearTimeout(this.hold);
         this.press = null;
         this.canvas.style.cursor = "";
         if (turn && turn.target === null) {
@@ -581,24 +640,41 @@ export default class BookScene {
                 turn.peel = 0;
             }
             this.wake();
-            return;
         }
-        if (press.moved || cancelled) return;
+        return press.moved;
+    }
+
+    private spot(x: number, y: number, run: boolean) {
+        const opening = this.o.openings[this.at];
+        const page = x < 0 ? opening.left : opening.right;
+        const resting = !this.turn || this.turn.target === this.home(this.turn);
+        return resting && page !== null && this.o.onSpot(page, (x < 0 ? x + 1 : x) * 1000, (1 - y) * 1000 * RATIO, run);
+    }
+
+    /** Runs what is printed there, or turns the page. */
+    tap(event: MouseEvent) {
         const { single } = this.o;
-        const x = press.bookX;
-        if (Math.abs(press.bookY - 0.5) > 0.53 || Math.abs(x) > 1.05 || (single && x < 0)) return;
+        const { x, y } = this.locate(event);
+        if (Math.abs(y - 0.5) > 0.53 || Math.abs(x) > 1.05 || (single && x < 0)) return;
+        if (this.spot(x, y, true)) return;
         this.step(this.at === 0 ? 1 : this.at === this.last ? -1 : x > (single ? 0.3 : 0) ? 1 : -1);
     }
 
     private hover(event: PointerEvent) {
         if (this.o.reduced) return;
+        const box = this.canvas.getBoundingClientRect();
+        this.lean = {
+            yaw: ((event.clientX - box.left) / box.width - 0.5) * 0.5,
+            pitch: ((event.clientY - box.top) / box.height - 0.5) * 0.32,
+        };
+        this.wake();
         const { x, y } = this.locate(event);
         const side = x > 0 ? 1 : -1;
         const near = Math.abs(x) > 0.9 && Math.abs(x) < 1.04 && (y < 0.08 || y > 0.92) && y > -0.03 && y < 1.03;
         const to = this.at + side;
         const allowed = near && to >= 0 && to <= this.last && !(this.o.single && side < 0)
             && !(this.at === 0 && side > 0) && !(this.at === this.last) && !(!this.o.single && (to === 0 || to === this.last));
-        this.canvas.style.cursor = near ? "grab" : "";
+        this.canvas.style.cursor = Math.abs(x) < 1.04 && y > -0.03 && y < 1.03 ? (this.spot(x, y, false) ? "pointer" : "grab") : "move";
         const { turn } = this;
         const resting = turn && turn.target === this.home(turn);
         if (turn && !resting) return;
@@ -615,6 +691,12 @@ export default class BookScene {
     }
 
     leave() {
+        if (this.press?.moved) return; // still held: the pointer is captured
+        clearTimeout(this.hold);
+        this.press = null;
+        this.held = { yaw: 0, pitch: 0 };
+        this.lean = { yaw: 0, pitch: 0 };
+        this.wake();
         if (this.turn?.peelTo) {
             this.turn.peelTo = 0;
             this.wake();
@@ -663,6 +745,8 @@ export default class BookScene {
 
     dispose() {
         this.disposed = true;
+        clearTimeout(this.hold);
+        this.canvas.removeEventListener("touchmove", this.still);
         this.renderer.setAnimationLoop(null);
         this.canvas.removeEventListener("webglcontextlost", this.lost);
         this.textures.forEach(texture => texture.dispose());

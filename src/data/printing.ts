@@ -76,7 +76,7 @@ export const garments: Garment[] = [
         id: "own",
         label: "Áo của bạn",
         description: "Bạn mang áo đến shop. INNOIR sẽ kiểm tra chất liệu trước khi nhận in.",
-        colors: [BLACK, WHITE, { id: "other", label: "Màu khác (ghi trong phần ghi chú)", hex: "#6b6b6b" }],
+        colors: [BLACK, WHITE, { id: "other", label: "Màu khác", hex: "#6b6b6b" }],
         sizes: SIZES,
         shape: {
             front: `M380 90 Q500 200 620 90 L850 150 L980 400 L850 470 L800 400 ${regularBody}`,
@@ -132,8 +132,6 @@ export type Print = {
 export type PetDesign = Print & {
     name: string;
     collection: string;
-    /** Page composition in the catalogue. */
-    layout: "plate" | "full" | "type";
     /** Side shown large on the left page. Default: front. */
     lead?: Side;
     variants?: Print[];
@@ -143,27 +141,55 @@ const art = (file: string) => `/printing/catalog/${file}.webp`;
 
 /** The catalogue, in page order. Each design fills one spread. */
 export const petDesigns: PetDesign[] = [
-    { id: "PET-001", name: "ADU", collection: "INNOIR", layout: "plate", ground: "light", front: art("pet-001-front"), back: art("pet-001-back"), mockup: art("pet-001-mockup") },
-    { id: "PET-002", name: "ALL RAPPER", collection: "INNOIR", layout: "full", lead: "back", ground: "dark", front: art("pet-002-front"), back: art("pet-002-back"), mockup: art("pet-002-mockup") },
-    { id: "PET-003", name: "ARACBICIN", collection: "INNOIR", layout: "type", ground: "light", front: art("pet-003-front"), mockup: art("pet-003-mockup") },
-    { id: "PET-004", name: "CTRL + ALT", collection: "INNOIR", layout: "full", ground: "light", front: art("pet-004-front"), mockup: art("pet-004-mockup") },
+    { id: "PET-001", name: "ADU", collection: "INNOIR", ground: "light", front: art("pet-001-front"), back: art("pet-001-back"), mockup: art("pet-001-mockup") },
+    { id: "PET-002", name: "ALL RAPPER", collection: "INNOIR", lead: "back", ground: "dark", front: art("pet-002-front"), back: art("pet-002-back"), mockup: art("pet-002-mockup") },
+    { id: "PET-003", name: "ARACBICIN", collection: "INNOIR", ground: "light", front: art("pet-003-front"), mockup: art("pet-003-mockup") },
+    { id: "PET-004", name: "CTRL + ALT", collection: "INNOIR", ground: "light", front: art("pet-004-front"), mockup: art("pet-004-mockup") },
     {
-        id: "PET-005", name: "DEVIL", collection: "INNOIR", layout: "type", ground: "dark", front: art("pet-005-front"), mockup: art("pet-005-mockup"),
+        id: "PET-005", name: "DEVIL", collection: "INNOIR", ground: "dark", front: art("pet-005-front"), mockup: art("pet-005-mockup"),
         variants: [{ id: "PET-005-B", ground: "dark", front: art("pet-005-b-front"), back: art("pet-005-b-back"), mockup: art("pet-005-b-mockup") }],
     },
-    { id: "PET-006", name: "DON'T LOOK BACK IN ANGER", collection: "INNOIR", layout: "plate", ground: "dark", front: art("pet-006-front"), back: art("pet-006-back"), mockup: art("pet-006-mockup") },
-    { id: "PET-007", name: "HAVE FUN INNOIR", collection: "INNOIR", layout: "plate", ground: "light", front: art("pet-007-front"), back: art("pet-007-back"), mockup: art("pet-007-mockup") },
-    { id: "PET-008", name: "I LOVE DANANG", collection: "INNOIR", layout: "full", ground: "light", front: art("pet-008-front"), mockup: art("pet-008-mockup") },
-    { id: "PET-009", name: "I LOVE WOMEN", collection: "INNOIR", layout: "plate", ground: "light", front: art("pet-009-front"), back: art("pet-009-back"), mockup: art("pet-009-mockup") },
-    { id: "PET-010", name: "INNER CHILD", collection: "INNOIR", layout: "type", ground: "dark", front: art("pet-010-front"), mockup: art("pet-010-mockup") },
-    { id: "PET-011", name: "INNOIR MOTION", collection: "INNOIR", layout: "full", lead: "back", ground: "light", front: art("pet-011-front"), back: art("pet-011-back"), mockup: art("pet-011-mockup") },
-    { id: "PET-012", name: "LAMBOIN", collection: "INNOIR", layout: "type", ground: "light", front: art("pet-012-front"), back: art("pet-012-back"), mockup: art("pet-012-mockup") },
+    { id: "PET-006", name: "DON'T LOOK BACK IN ANGER", collection: "INNOIR", ground: "dark", front: art("pet-006-front"), back: art("pet-006-back"), mockup: art("pet-006-mockup") },
+    { id: "PET-007", name: "HAVE FUN INNOIR", collection: "INNOIR", ground: "light", front: art("pet-007-front"), back: art("pet-007-back"), mockup: art("pet-007-mockup") },
+    { id: "PET-008", name: "I LOVE DANANG", collection: "INNOIR", ground: "light", front: art("pet-008-front"), mockup: art("pet-008-mockup") },
+    { id: "PET-009", name: "I LOVE WOMEN", collection: "INNOIR", ground: "light", front: art("pet-009-front"), back: art("pet-009-back"), mockup: art("pet-009-mockup") },
+    { id: "PET-010", name: "INNER CHILD", collection: "INNOIR", ground: "dark", front: art("pet-010-front"), mockup: art("pet-010-mockup") },
+    { id: "PET-011", name: "INNOIR MOTION", collection: "INNOIR", lead: "back", ground: "light", front: art("pet-011-front"), back: art("pet-011-back"), mockup: art("pet-011-mockup") },
+    { id: "PET-012", name: "LAMBOIN", collection: "INNOIR", ground: "light", front: art("pet-012-front"), back: art("pet-012-back"), mockup: art("pet-012-mockup") },
     {
-        id: "PET-013", name: "PORSCHE", collection: "INNOIR", layout: "full", ground: "dark", front: art("pet-013-front"), mockup: art("pet-013-mockup"),
+        id: "PET-013", name: "PORSCHE", collection: "INNOIR", ground: "dark", front: art("pet-013-front"), mockup: art("pet-013-mockup"),
         variants: [{ id: "PET-013-B", ground: "light", front: art("pet-013-b-front"), mockup: art("pet-013-b-mockup") }],
     },
-    { id: "PET-014", name: "SKELETON", collection: "INNOIR", layout: "full", ground: "dark", front: art("pet-014-front"), back: art("pet-014-back"), mockup: art("pet-014-mockup") },
-    { id: "PET-015", name: "STREET AIM", collection: "INNOIR", layout: "full", ground: "light", front: art("pet-015-front"), mockup: art("pet-015-mockup") },
+    { id: "PET-014", name: "SKELETON", collection: "INNOIR", ground: "dark", front: art("pet-014-front"), back: art("pet-014-back"), mockup: art("pet-014-mockup") },
+    { id: "PET-015", name: "STREET AIM", collection: "INNOIR", ground: "light", front: art("pet-015-front"), mockup: art("pet-015-mockup") },
+];
+
+export const details: { name: string; url: string; ground: Ground }[] = [
+    { name: "999 INNOIR STUDIO", url: art("999-innoir-studio"), ground: "light" },
+    { name: "APOCALYPSE INNOIR WORLDWIDE", url: art("apocalypse-innoir-worldwide"), ground: "light" },
+    { name: "APOCALYPSE ORANGE", url: art("apocalypse-orange"), ground: "light" },
+    { name: "ASTRO BADGE", url: art("astro-badge"), ground: "light" },
+    { name: "ASTRO FLYING", url: art("astro-flying"), ground: "light" },
+    { name: "ASTRO OUTLINE", url: art("astro-outline"), ground: "dark" },
+    { name: "DREAM", url: art("dream"), ground: "dark" },
+    { name: "FLAME", url: art("flame"), ground: "light" },
+    { name: "I AM ART", url: art("i-am-art"), ground: "light" },
+    { name: "IN FAM NO 2005", url: art("in-fam-no-2005"), ground: "light" },
+    { name: "IN FAM NO 2026", url: art("in-fam-no-2026"), ground: "light" },
+    { name: "INDECISIVE", url: art("indecisive"), ground: "light" },
+    { name: "INNER NOIR ASTRO LOCKUP", url: art("inner-noir-astro-lockup"), ground: "dark" },
+    { name: "INNER NOIR BLACK YELLOW", url: art("inner-noir-black-yellow"), ground: "light" },
+    { name: "INNER NOIR YELLOW OUTLINE", url: art("inner-noir-yellow-outline"), ground: "dark" },
+    { name: "INNOIR CHAIN BLUE", url: art("innoir-chain-blue"), ground: "light" },
+    { name: "INNOIR CHAIN COLOR", url: art("innoir-chain-color"), ground: "light" },
+    { name: "INNOIR CHAIN COLOR GREEN", url: art("innoir-chain-color-green"), ground: "light" },
+    { name: "INNOIR COLLAGE", url: art("innoir-collage"), ground: "light" },
+    { name: "INNOIR DA NANG", url: art("innoir-da-nang"), ground: "dark" },
+    { name: "INNOIR FIGHTERS", url: art("innoir-fighters"), ground: "light" },
+    { name: "INNOIR SMALL BLACK", url: art("innoir-small-black"), ground: "light" },
+    { name: "INNOIR WIDE WHITE", url: art("innoir-wide-white"), ground: "dark" },
+    { name: "INNOIR WORLDWIDE BLACK", url: art("innoir-worldwide-black"), ground: "light" },
+    { name: "INNOIR WORLDWIDE WHITE", url: art("innoir-worldwide-white"), ground: "dark" },
 ];
 
 /** Small preview of a catalogue picture. */

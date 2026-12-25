@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { bendRow, buildOpenings, buildPages, folio, folioCount, nextStop, openingOf, pageOfDesign, settle } from "./book.ts";
-import { findPrint, petDesigns, thumb } from "../../data/printing.ts";
+import { details, findPrint, petDesigns, thumb } from "../../data/printing.ts";
 
 const total = buildPages(15).length;
 
@@ -65,4 +65,12 @@ test("every catalogue picture exists and every code is unique", () => {
         }
     }
     assert.equal(findPrint("nope"), undefined);
+});
+
+test("the editor offers standalone artwork with a thumbnail", () => {
+    assert.ok(details.length);
+    for (const { url } of details) {
+        assert.doesNotMatch(url, /mockup/);
+        assert.ok(existsSync("public" + url) && existsSync("public" + thumb(url)), url);
+    }
 });

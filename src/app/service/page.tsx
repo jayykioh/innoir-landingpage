@@ -1,16 +1,15 @@
 import { existsSync } from "node:fs";
 import Image from "next/image";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Price, T } from "@/components/Market";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import { CatalogueCover, CatalogueProvider, CatalogueSection } from "@/components/service/catalogue/CatalogueLauncher";
+import CatalogueLauncher from "@/components/service/catalogue/CatalogueLauncher";
 import { policy, pricing } from "@/data/printing";
 import { routes, siteConfig } from "@/lib/site";
 
 const title = "Dịch vụ in áo theo yêu cầu | INNOIR Streetwear";
-const description = "INNOIR in áo theo thiết kế của bạn tại Đà Nẵng. Tự thiết kế hoặc chọn mẫu pet có sẵn, rồi nhắn shop qua Instagram hay WhatsApp.";
+const description = "INNOIR in áo theo thiết kế của bạn tại Đà Nẵng. Chọn hình in, xem áo 3D và lưu PNG để gửi cho INNOIR.";
 
 export const metadata: Metadata = {
     title,
@@ -20,6 +19,7 @@ export const metadata: Metadata = {
 };
 
 const BUTTON = "inline-flex min-h-12 items-center justify-center px-6 text-base font-bold uppercase tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
+const TEXT_LINK = "inline-flex min-h-11 items-center text-sm text-white/75 underline underline-offset-4 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
 
 export default function ServicePage() {
     const video = existsSync("public/service/printing.mp4");
@@ -28,33 +28,21 @@ export default function ServicePage() {
     return (
         <main className="min-h-screen bg-black text-white selection:bg-white selection:text-black">
             <Header />
-            <CatalogueProvider>
-            <section className="mx-auto grid max-w-[1680px] gap-16 px-5 pt-32 pb-24 md:px-10 md:pt-40 lg:grid-cols-2 lg:gap-[6vw]">
+            <CatalogueLauncher>
                 <div>
-                    <p className="font-mono text-xs leading-6 uppercase tracking-[0.2em] text-white/65"><T text="Dịch vụ in theo yêu cầu" /></p>
-                    <h1 className="mt-6 font-sans! text-[clamp(2rem,8vw,4.5rem)] font-extrabold! leading-[1.22] tracking-normal! text-balance uppercase lg:text-[clamp(2.75rem,4.5vw,5rem)]"><T text="In áo theo thiết kế của bạn" /></h1>
-                    <p className="mt-8 max-w-2xl text-lg leading-8 text-white/75">
-                        <T text="Tải thiết kế lên hoặc chọn mẫu pet có sẵn, xem trước vị trí in trên áo rồi nhắn yêu cầu cho shop qua Instagram hay WhatsApp." />
+                    <h1 className="font-sans! text-[clamp(2rem,8vw,3.25rem)] font-extrabold! leading-[1.22] tracking-normal! text-balance uppercase lg:text-[clamp(2.25rem,3.1vw,3.5rem)]"><T text="In áo theo thiết kế của bạn" /></h1>
+                    <p className="mt-5 max-w-md text-base leading-7 text-white/75">
+                        <T text="Chọn hình in hoặc tải ảnh của bạn lên, chỉnh trên áo rồi lưu PNG để gửi cho INNOIR." />
                     </p>
-                    <dl className="mt-10 grid max-w-2xl gap-x-8 gap-y-1 border-y border-white/15 py-7 text-base leading-7 sm:grid-cols-[auto_1fr] sm:gap-y-5 [&>dd+dt]:max-sm:mt-4">
-                        <dt className="text-white/65"><T text="In theo thiết kế của bạn" /></dt>
-                        <dd><Price value={pricing.custom.min} /> – <Price value={pricing.custom.max} /> / <T text="áo" /></dd>
-                        <dt className="text-white/65"><T text="Mẫu pet có sẵn" /></dt>
-                        <dd>{pricing.pet ? <><Price value={pricing.pet.min} /> – <Price value={pricing.pet.max} /> / <T text="áo" /></> : <T text="Liên hệ báo giá" />}</dd>
-                        <dt className="text-white/65"><T text="Thời gian" /></dt>
-                        <dd><T text={policy.leadTime} /><span className="mt-2 block"><T text={policy.rush} /></span></dd>
-                    </dl>
-                    <div className="mt-10 flex flex-wrap gap-3">
-                        <Link href={routes.serviceCustomize} className={`${BUTTON} bg-white text-black hover:bg-zinc-300`}><T text="Thiết kế áo" /></Link>
-                        <a href={siteConfig.social.instagram.url} target="_blank" rel="noreferrer" className={`${BUTTON} border border-white/30 hover:border-white hover:bg-white hover:text-black`}>Instagram</a>
-                        <a href={siteConfig.social.whatsapp.url} target="_blank" rel="noreferrer" className={`${BUTTON} border border-white/30 hover:border-white hover:bg-white hover:text-black`}>WhatsApp</a>
+                    <p className="mt-8 text-xl font-bold"><Price value={pricing.custom.min} /> – <Price value={pricing.custom.max} /> / <T text="áo" /></p>
+                    <p className="mt-1 max-w-md text-sm leading-6 text-white/65"><T text={policy.leadTime} /></p>
+                    <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+                        <a href="#studio" className={`${BUTTON} bg-white text-black hover:bg-zinc-300`}><T text="Thiết kế áo" /></a>
+                        <a href={siteConfig.social.instagram.url} target="_blank" rel="noreferrer" className={TEXT_LINK}>Instagram</a>
+                        <a href={siteConfig.social.whatsapp.url} target="_blank" rel="noreferrer" className={TEXT_LINK}>WhatsApp</a>
                     </div>
                 </div>
-                <div className="min-w-0">
-                    <CatalogueCover />
-                </div>
-            </section>
-            <CatalogueSection />
+            </CatalogueLauncher>
             <section className="border-t border-white/15">
                 <div className={`mx-auto grid max-w-[1680px] gap-12 px-5 py-20 md:px-10 md:py-28 lg:gap-[6vw] ${video || photo ? "lg:grid-cols-2" : ""}`}>
                     {(video || photo) && (
@@ -85,7 +73,6 @@ export default function ServicePage() {
                     </div>
                 </div>
             </section>
-            </CatalogueProvider>
             <Footer />
         </main>
     );

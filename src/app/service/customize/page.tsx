@@ -4,7 +4,7 @@ import PrintingCustomizer from "@/components/service/customizer/PrintingCustomiz
 import { routes, siteConfig } from "@/lib/site";
 
 const title = "Thiết kế áo in theo yêu cầu | INNOIR Streetwear";
-const description = "Chọn áo, tải thiết kế hoặc chọn mẫu pet, xem trước vị trí in và nhắn yêu cầu in áo cho INNOIR tại Đà Nẵng.";
+const description = "Chọn áo, tải thiết kế hoặc chọn mẫu pet, xem trước vị trí in và lưu ảnh PNG để gửi cho INNOIR tại Đà Nẵng.";
 
 export const metadata: Metadata = {
     title,
@@ -17,7 +17,7 @@ export default function CustomizePage() {
     return (
         <main className="min-h-screen bg-black text-white selection:bg-white selection:text-black">
             <Header />
-            <PrintingCustomizer />
+            <div className="pt-24"><PrintingCustomizer /></div>
         </main>
     );
 }
