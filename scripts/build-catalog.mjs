@@ -83,6 +83,41 @@ const SOURCES = {
     "pet-015-mockup": "STREETAIM-TEE/mau2.png",
 };
 
+// Tees cut out of a mockup that shows the front above the back. The other designs use the shop photos.
+const TEES = {
+    "pet-003-tee": ["ARACBICIN-TEE/ARACBICIN.png", "front"],
+    "pet-007-tee": ["HAVEFUNINNOIR/tee-11.png", "front"],
+    "pet-011-tee": ["INNOIRMOTION-TEE/mau1-tee.png", "back"],
+    "pet-014-tee": ["SKELETON/mau8.png", "front"],
+};
+
+/** Removes the backdrop that touches the edges; the same colour inside the print stays. */
+async function teeImage(input, side) {
+    const meta = await sharp(input).metadata();
+    const half = Math.floor(meta.height / 2);
+    const { data, info: { width, height } } = await sharp(input).flatten({ background: "#111" })
+        .extract({ left: 0, top: side === "front" ? 0 : half, width: meta.width, height: half })
+        .raw().toBuffer({ resolveWithObject: true });
+    const mask = Buffer.alloc(width * height, 255);
+    const queue = [];
+    const visit = at => {
+        if (mask[at] && [0, 1, 2].every(i => Math.abs(data[at * 3 + i] - data[i]) < 40)) { mask[at] = 0; queue.push(at); }
+    };
+    for (let x = 0; x < width; x++) { visit(x); visit((height - 1) * width + x); }
+    for (let y = 0; y < height; y++) { visit(y * width); visit(y * width + width - 1); }
+    while (queue.length) {
+        const at = queue.pop(), x = at % width;
+        if (x) visit(at - 1);
+        if (x < width - 1) visit(at + 1);
+        if (at >= width) visit(at - width);
+        if (at < width * (height - 1)) visit(at + width);
+    }
+    // Soften the edge and pull it in a little, so no backdrop shows around the tee.
+    const alpha = await sharp(mask, { raw: { width, height, channels: 1 } }).blur(1.2).linear(2, -255).extractChannel(0).raw().toBuffer();
+    const cut = await sharp(data, { raw: { width, height, channels: 3 } }).joinChannel(alpha, { raw: { width, height, channels: 1 } }).png().toBuffer();
+    return sharp(cut).extract(await visibleBox(cut));
+}
+
 /** Bounding box of everything visible, so only empty margin is removed and never the print itself. */
 async function visibleBox(input) {
     const { data, info } = await sharp(input).ensureAlpha().extractChannel(3).raw().toBuffer({ resolveWithObject: true });
@@ -110,14 +145,14 @@ async function mockupImage(input) {
 
 mkdirSync(OUT, { recursive: true });
 let failed = 0;
-async function build(name, file) {
+async function build(name, file, side) {
     const input = path.join(ROOT, file);
     try {
         if (!existsSync(input)) throw new Error(`missing: ${input}`);
         const mockup = name.endsWith("-mockup");
         // Mockups keep their backdrop; only its even margin goes.
-        const trimmed = mockup ? await mockupImage(input) : sharp(input).extract(await visibleBox(input));
-        for (const [suffix, size] of [["", LARGE], ["-sm", SMALL]]) {
+        const trimmed = side ? await teeImage(input, side) : mockup ? await mockupImage(input) : sharp(input).extract(await visibleBox(input));
+        for (const [suffix, size] of side ? [["", LARGE]] : [["", LARGE], ["-sm", SMALL]]) {
             const info = await trimmed.clone()
                 .resize({ width: size, height: size, fit: "inside", withoutEnlargement: true })
                 .webp({ quality: mockup ? 82 : 90, alphaQuality: 100, effort: 4 })
@@ -131,7 +166,7 @@ async function build(name, file) {
 }
 
 // Four at a time: the masters are large, so all at once would eat the memory.
-const queue = Object.entries(SOURCES);
+const queue = [...Object.entries(SOURCES), ...Object.entries(TEES).map(([name, source]) => [name, ...source])];
 await Promise.all(Array.from({ length: 4 }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await build(...next);
 }));

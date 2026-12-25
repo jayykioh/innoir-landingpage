@@ -135,8 +135,8 @@ export type PetDesign = Print & {
     /** Side shown large on the left page. Default: front. */
     lead?: Side;
     variants?: Print[];
-    /** Lookbook spread: a poster on the left, the tee on the right. Designs without it use the plain pages. */
-    look?: Look;
+    /** Its spread: a poster on the left, the tee on the right. */
+    look: Look;
 };
 
 export type Look = {
@@ -160,24 +160,26 @@ export const petDesigns: PetDesign[] = [
     { id: "PET-001", name: "ADU", collection: "INNOIR", ground: "light", front: art("pet-001-front"), back: art("pet-001-back"), mockup: art("pet-001-mockup"), look: { poster: "#f5f1e8", page: "#e3211a", ink: "#ffffff", tee: "/photo/collections/shop/adu-front.webp", upright: true } },
     { id: "PET-002", name: "ALL RAPPER", collection: "INNOIR", lead: "back", ground: "dark", front: art("pet-002-front"), back: art("pet-002-back"), mockup: art("pet-002-mockup"), look: { poster: "#38211a", page: "#d8c3a5", ink: "#2a1812", tee: "/photo/collections/shop/all-rapper-back.webp" } },
     { id: "PET-003", name: "ARACBICIN", collection: "INNOIR", ground: "light", front: art("pet-003-front"), mockup: art("pet-003-mockup"), look: { poster: "#0a59b3", page: "#0a59b3", ink: "#ffffff", tee: art("pet-003-tee"), upright: true, crop: { y: 0.299, h: 0.547 } } },
-    { id: "PET-004", name: "CTRL + ALT", collection: "INNOIR", ground: "light", front: art("pet-004-front"), mockup: art("pet-004-mockup") },
+    { id: "PET-004", name: "CTRL + ALT", collection: "INNOIR", ground: "light", front: art("pet-004-front"), mockup: art("pet-004-mockup"), look: { poster: "#e9e5da", page: "#141414", ink: "#ff4038", tee: "/photo/collections/shop/ctrl-alt-front.webp" } },
     {
         id: "PET-005", name: "DEVIL", collection: "INNOIR", ground: "dark", front: art("pet-005-front"), mockup: art("pet-005-mockup"),
+        look: { poster: "#0f0d0d", page: "#a80f22", ink: "#ffffff", tee: "/photo/collections/shop/devil-front.webp" },
         variants: [{ id: "PET-005-B", ground: "dark", front: art("pet-005-b-front"), back: art("pet-005-b-back"), mockup: art("pet-005-b-mockup") }],
     },
-    { id: "PET-006", name: "DON'T LOOK BACK IN ANGER", collection: "INNOIR", ground: "dark", front: art("pet-006-front"), back: art("pet-006-back"), mockup: art("pet-006-mockup") },
-    { id: "PET-007", name: "HAVE FUN INNOIR", collection: "INNOIR", ground: "light", front: art("pet-007-front"), back: art("pet-007-back"), mockup: art("pet-007-mockup") },
-    { id: "PET-008", name: "I LOVE DANANG", collection: "INNOIR", ground: "light", front: art("pet-008-front"), mockup: art("pet-008-mockup") },
-    { id: "PET-009", name: "I LOVE WOMEN", collection: "INNOIR", ground: "light", front: art("pet-009-front"), back: art("pet-009-back"), mockup: art("pet-009-mockup") },
-    { id: "PET-010", name: "INNER CHILD", collection: "INNOIR", ground: "dark", front: art("pet-010-front"), mockup: art("pet-010-mockup") },
-    { id: "PET-011", name: "INNOIR MOTION", collection: "INNOIR", lead: "back", ground: "light", front: art("pet-011-front"), back: art("pet-011-back"), mockup: art("pet-011-mockup") },
-    { id: "PET-012", name: "LAMBOIN", collection: "INNOIR", ground: "light", front: art("pet-012-front"), back: art("pet-012-back"), mockup: art("pet-012-mockup") },
+    { id: "PET-006", name: "DON'T LOOK BACK IN ANGER", collection: "INNOIR", ground: "dark", front: art("pet-006-front"), back: art("pet-006-back"), mockup: art("pet-006-mockup"), look: { poster: "#101114", page: "#c9d3ea", ink: "#1237b8", tee: "/photo/collections/shop/dont-look-back-front.webp", upright: true } },
+    { id: "PET-007", name: "HAVE FUN INNOIR", collection: "INNOIR", ground: "light", front: art("pet-007-front"), back: art("pet-007-back"), mockup: art("pet-007-mockup"), look: { poster: "#fff3c9", page: "#f4c430", ink: "#0a4bff", tee: art("pet-007-tee"), upright: true } },
+    { id: "PET-008", name: "I LOVE DANANG", collection: "INNOIR", ground: "light", front: art("pet-008-front"), mockup: art("pet-008-mockup"), look: { poster: "#bfe3e0", page: "#0f8b8d", ink: "#ffffff", tee: "/photo/collections/shop/i-love-danang-front.webp" } },
+    { id: "PET-009", name: "I LOVE WOMEN", collection: "INNOIR", ground: "light", front: art("pet-009-front"), back: art("pet-009-back"), mockup: art("pet-009-mockup"), look: { poster: "#f6c5cf", page: "#e8698a", ink: "#2a1015", tee: "/photo/collections/shop/i-love-women-front.webp" } },
+    { id: "PET-010", name: "INNER CHILD", collection: "INNOIR", ground: "dark", front: art("pet-010-front"), mockup: art("pet-010-mockup"), look: { poster: "#6b4fd8", page: "#cfc4ff", ink: "#2b1a75", tee: "/photo/collections/shop/inner-child-front.webp", upright: true } },
+    { id: "PET-011", name: "INNOIR MOTION", collection: "INNOIR", lead: "back", ground: "light", front: art("pet-011-front"), back: art("pet-011-back"), mockup: art("pet-011-mockup"), look: { poster: "#f1efe9", page: "#ff5a14", ink: "#161616", tee: art("pet-011-tee") } },
+    { id: "PET-012", name: "LAMBOIN", collection: "INNOIR", ground: "light", front: art("pet-012-front"), back: art("pet-012-back"), mockup: art("pet-012-mockup"), look: { poster: "#b9c1c6", page: "#5c6b73", ink: "#ffffff", tee: "/photo/collections/shop/lamboin-front.webp" } },
     {
         id: "PET-013", name: "PORSCHE", collection: "INNOIR", ground: "dark", front: art("pet-013-front"), mockup: art("pet-013-mockup"),
+        look: { poster: "#5a1020", page: "#e3b7a5", ink: "#5a1020", tee: "/photo/collections/shop/porsche-black-front.webp" },
         variants: [{ id: "PET-013-B", ground: "light", front: art("pet-013-b-front"), mockup: art("pet-013-b-mockup") }],
     },
-    { id: "PET-014", name: "SKELETON", collection: "INNOIR", ground: "dark", front: art("pet-014-front"), back: art("pet-014-back"), mockup: art("pet-014-mockup") },
-    { id: "PET-015", name: "STREET AIM", collection: "INNOIR", ground: "light", front: art("pet-015-front"), mockup: art("pet-015-mockup") },
+    { id: "PET-014", name: "SKELETON", collection: "INNOIR", ground: "dark", front: art("pet-014-front"), back: art("pet-014-back"), mockup: art("pet-014-mockup"), look: { poster: "#121212", page: "#22a447", ink: "#08210f", tee: art("pet-014-tee") } },
+    { id: "PET-015", name: "STREET AIM", collection: "INNOIR", ground: "light", front: art("pet-015-front"), mockup: art("pet-015-mockup"), look: { poster: "#dfe0cf", page: "#6f7440", ink: "#ffffff", tee: "/photo/collections/shop/street-aim-front.webp" } },
 ];
 
 export const details: { name: string; url: string; ground: Ground }[] = [

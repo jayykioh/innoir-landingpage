@@ -64,6 +64,7 @@ test("every catalogue picture exists and every code is unique", () => {
             assert.ok(existsSync(`public${thumb(src)}`), thumb(src));
         }
     }
+    for (const { look } of petDesigns) assert.ok(existsSync(`public${look.tee}`), look.tee);
     assert.equal(findPrint("nope"), undefined);
 });
 

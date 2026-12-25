@@ -1,5 +1,5 @@
 // Draws the catalogue pages on 2D canvases. The 3D book uses them as textures; without WebGL they are shown as they are.
-import { petDesigns, type Ground, type PetDesign, type Print, type Side } from "@/data/printing";
+import { petDesigns, type Ground, type PetDesign, type Side } from "@/data/printing";
 import { folio, type Page } from "@/lib/printing/book";
 
 /** Page size in drawing units. A touch wider than A4, so a spread fills more of a wide screen. */
@@ -23,12 +23,8 @@ type Options = {
 
 const PAPER = { light: "#f8f6f0", dark: "#101010" } as const;
 const INK = { light: "#121212", dark: "#f2eee4" } as const;
-const TILE = { light: "#ebe7dc", dark: "#1d1d1d" } as const;
 /** The boards and everything drawn on them. */
-export const COVER = "#d92a1c";
-/** Artwork on the cover, larger than the board so it runs off the edges. */
-const COVER_ART = petDesigns.find(design => design.id === "PET-014")!.front;
-const MONO = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
+export const COVER = "#161616";
 export const LOGO = "/printing/catalog/logo.webp";
 const SIDE_LABEL: Record<Side, string> = { front: "Mặt trước", back: "Mặt sau" };
 
@@ -94,17 +90,6 @@ const segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(unde
 class Pen {
     constructor(readonly ctx: CanvasRenderingContext2D, readonly u: number, private family = sansFamily()) {}
 
-    mono(text: string, x: number, y: number, { size = 24, align = "left", color, weight = 400, track = 0.08 }: { size?: number; align?: CanvasTextAlign; color?: string; weight?: number; track?: number } = {}) {
-        const { ctx } = this;
-        if (color) ctx.fillStyle = color;
-        ctx.font = `${weight} ${size * this.u}px ${MONO}`;
-        ctx.letterSpacing = `${size * this.u * track}px`;
-        ctx.textAlign = align;
-        ctx.textBaseline = "alphabetic";
-        ctx.fillText(text, x, y);
-        ctx.letterSpacing = "0px";
-    }
-
     /** Wrapped text; returns the y below the last line. */
     paragraph(text: string, x: number, y: number, width: number, size: number, weight = 500, leading = 1.35) {
         const { ctx } = this;
@@ -151,6 +136,14 @@ function contain(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, bo
     return at;
 }
 
+/** A long name goes on two lines, broken at the space nearest its middle, so it can be set large. */
+function nameLines(name: string) {
+    if (name.length < 12) return [name];
+    const middle = name.length / 2;
+    const at = [...name.matchAll(/ /g)].map(match => match.index).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle))[0];
+    return at === undefined ? [name] : [name.slice(0, at), name.slice(at + 1)];
+}
+
 function drawPage(ctx: CanvasRenderingContext2D, index: number, o: Options, onReady: () => void): Hotspot[] {
     const page = o.pages[index];
     const u = o.single ? 1.55 : 1;
@@ -180,10 +173,9 @@ function drawPage(ctx: CanvasRenderingContext2D, index: number, o: Options, onRe
     ctx.fillStyle = ink;
 
     if (page.kind === "cover") {
-        contain(ctx, load(COVER_ART), { x: 20, y: 190, w: 1000, h: 1370 }, 0);
-        contain(ctx, load(LOGO), { x: 70, y: 60, w: 520, h: 112 }, 0);
-        pen.label("LOOKBOOK", 930, 88, 34, 800, "right");
-        pen.label("VOL. 01", 930, 132, 34, 800, "right");
+        contain(ctx, load(LOGO), { x: 110, y: 500, w: 780, h: 200 });
+        pen.label("LOOKBOOK", 70, 1220, 34, 700);
+        pen.label("VOL. 01", 930, 1220, 34, 700, "right");
     }
 
     if (page.kind === "art" && design && look) {
@@ -194,8 +186,8 @@ function drawPage(ctx: CanvasRenderingContext2D, index: number, o: Options, onRe
             const { y, h } = look.crop ?? { y: 0, h: 1 };
             const long = img.naturalWidth, short = img.naturalHeight * h;
             const [w, tall] = look.upright ? [short, long] : [long, short];
-            // Edge to edge, but never cut: every print carries small type at its ends.
-            const fit = Math.min(PAGE.w / w, PAGE.h / tall) * 0.97;
+            // As large as fits: every print carries small type at its ends, so it is never cut or lost in the fold.
+            const fit = Math.min(PAGE.w / w, PAGE.h / tall) * 0.93;
             ctx.save();
             ctx.imageSmoothingQuality = "high";
             ctx.translate(PAGE.w / 2, PAGE.h / 2);
@@ -216,33 +208,10 @@ function drawPage(ctx: CanvasRenderingContext2D, index: number, o: Options, onRe
         ctx.fillStyle = look.ink;
         pen.label(design.id, 70, 84, 34, 700);
         pen.label(String(folio(index, o.pages.length)), 930, 84, 34, 700, "right");
-        pen.label(design.name, 70, 1110, pen.fitted(design.name, 860, 300, 800), 800);
+const lines = nameLines(design.name);
+        const size = Math.min(...lines.map(line => pen.fitted(line, 860, lines.length > 1 ? 165 : 300, 800)));
+        lines.forEach((line, i) => pen.label(line, 70, 1110 + (i - (lines.length - 1) / 2) * size, size, 800));
         spots.push({ ...at, label: `${t("Phóng to")}: ${t("Áo hoàn thiện")}`, action: { type: "zoom", src: look.tee, ground: design.ground === "light" ? "dark" : "light", label: `${design.id} · ${t("Áo hoàn thiện")}` } });
-    }
-
-    if (page.kind === "art" && design && !look) {
-        const lead = design.lead ?? "front";
-        const src = design[lead] ?? design.front;
-        const at = contain(ctx, load(src), { x: 80, y: 100, w: 840, h: 1040 });
-        pen.label(String(folio(index, o.pages.length)), 80, 1220, 36, 500);
-        spots.push({ ...at, label: `${t("Phóng to")}: ${design.name}`, action: { type: "zoom", src, ground, label: `${design.id} · ${t(SIDE_LABEL[lead])}` } });
-    }
-
-    if (page.kind === "info" && design && !look) {
-        pen.label(design.name, 80, 106, pen.fitted(design.name, 640, 72, 800), 800);
-        pen.label(design.id, 920, 110, 34, 500, "right");
-
-        const tiles = [design, ...(design.variants ?? [])].flatMap((print: Print) =>
-            (["front", "back"] as const).flatMap(side => (print[side] ? [{ print, side, src: print[side] }] : [])));
-        const top = 180, height = 1240 - top;
-        const each = (height - 20 * (tiles.length - 1)) / tiles.length;
-        tiles.forEach(({ print, side, src }, i) => {
-            const box = { x: 80, w: 840, y: top + i * (each + 20), h: each };
-            ctx.fillStyle = print.ground === design.ground ? TILE[ground] : PAPER[print.ground];
-            ctx.fillRect(box.x, box.y, box.w, box.h);
-            contain(ctx, load(src), { x: box.x + 18, y: box.y + 18, w: box.w - 36, h: box.h - 36 });
-            spots.push({ ...box, label: `${t("Phóng to")}: ${print.id} ${t(SIDE_LABEL[side])}`, action: { type: "zoom", src, ground: print.ground, label: `${print.id} · ${t(SIDE_LABEL[side])}` } });
-        });
     }
 
     if (page.kind === "colophon") {
