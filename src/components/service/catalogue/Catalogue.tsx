@@ -294,6 +294,8 @@ export default function Catalogue({ onContinue }: Props) {
     const first = page === 0, last = page === TOTAL - 1;
     const current = PAGES[page];
     const shown = "design" in current ? details[current.design] : null;
+    // A nearly black page has no colour to give (every channel under 0x60): the other page lights both sides.
+    const glow = shown && [/^#([0-5].){3}$/.test(shown.look.poster) ? shown.look.page : shown.look.poster, shown.look.page];
 
     const arrow = (by: 1 | -1) => (
         <button type="button" onClick={() => book.current?.step(by)} disabled={by < 0 ? first : last} aria-label={t(by < 0 ? "Trang trước" : "Trang tiếp theo")}
@@ -311,9 +313,12 @@ export default function Catalogue({ onContinue }: Props) {
 
     return (
         <section ref={shell} aria-label={`INNOIR Print Archive, ${t("catalogue hình in PET")}`} onKeyDown={keys} className={`grid ${full ? "relative size-full bg-black px-4 pt-20 pb-24" : "absolute inset-0"}`}>
-            {/* The room takes the colour of the open page. */}
-            <div aria-hidden="true" style={{ color: shown?.look.page ?? "#6d6a62" }}
-                className="pointer-events-none absolute -inset-x-[16%] -inset-y-[14%] bg-[radial-gradient(closest-side,currentColor_35%,transparent)] opacity-50 transition-[color] duration-1000 motion-reduce:transition-none" />
+            {/* Each page's colour runs on past its edge of the book, and fades out before the text beside it. */}
+            <div aria-hidden="true" className="pointer-events-none absolute -inset-x-[14%] inset-y-0 opacity-80 mask-x-from-82% mask-y-from-78%">
+                {(glow || ["#2b2a27", "#2b2a27"]).map((color, i) => (
+                    <div key={i} style={{ backgroundColor: color }} className={`absolute inset-y-0 w-3/5 ${i ? "right-0 mask-l-from-67%" : "left-0 mask-r-from-67%"} transition-[background-color] duration-1000 motion-reduce:transition-none`} />
+                ))}
+            </div>
 
             <div className={`pointer-events-none absolute inset-x-0 z-10 flex items-center justify-between ${full ? "top-4 px-4" : "top-0 @max-[520px]:-top-24"}`}>
                 <p className="text-sm text-white/75 tabular-nums">

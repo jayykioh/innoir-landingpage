@@ -4,11 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Pointer } from "lucide-react";
 import { products } from "@/data/collections";
 import { outfits } from "@/data/outfits";
 import { Price, useMarket } from "@/components/Market";
+import { knitRelief, makeCloth, ribRelief, trail, type Cloth } from "@/components/service/customizer/cloth";
+import { cutOf, paintPanel } from "@/components/service/customizer/tee";
+import { garments, type Side } from "@/data/printing";
+import { standOf, TEX, uvOf } from "@/lib/printing/pattern";
 import "./WallLight.css";
 
 // World units are metres. The rail axis is the origin; outfits hang below it.
@@ -16,15 +21,20 @@ const SPACING = 0.8; // between two hangers
 // Enough hangers for the rail to loop out of sight; a whole number of passes through the tees.
 const HANGERS = outfits.length * Math.ceil(6 / outfits.length);
 const LOOP = SPACING * HANGERS;
-const TOP_WIDTH = 0.6; // the tee's real width sets the photo's scale
-const COLLAR_DROP = 0.078; // rail axis to the top of the collar
+const garment = garments.find(item => item.cut === "oversized")!;
+const CUT = cutOf(garment);
+const SCALE = 0.69; // of the tee's real size
+const TEE_TOP = -0.046; // rail axis to where the shoulders meet the neck
+const PHOTO_CM = 13.8 / 1340; // a centimetre of cloth in the product photos, as a share of their width
+const EXPOSURE = 0.5; // the cloth skips the filmic curve, which would wash out the prints
+const BREEZE = 0.5; // of the wind the cloth was recorded in
+const SWAYS = 3; // neighbours move differently; tees this far apart are never seen side by side
 const RAIL_R = 0.008;
 const HOOK_R = 0.022;
 const WIRE_R = 0.002;
-const WALL_Z = -0.059;
+const WALL_Z = -0.13;
 const SPOT = 13;
 const SWIPE_PX = 8; // movement before a press becomes a drag
-const BACK_Z = -0.03; // the back photo sits in front of the hanger body once turned round
 
 const wrap = (value: number, size: number) => ((value % size) + size) % size;
 const indexAt = (offset: number) => wrap(Math.round(-offset / SPACING), outfits.length);
@@ -45,50 +55,65 @@ function hangerGeometry() {
     const tip = new THREE.SphereGeometry(WIRE_R, 12, 8).translate(...hook[0].toArray());
     const socket = new THREE.CylinderGeometry(0.004, 0.005, 0.008, 20).translate(0, -0.059, -0.008);
 
-    // Keep the front bevel behind the photographed collar.
-    const shape = new THREE.Shape();
-    shape.moveTo(0, -0.064);
-    shape.bezierCurveTo(0.016, -0.064, 0.03, -0.078, 0.055, -0.088);
-    shape.lineTo(0.194, -0.147);
-    shape.quadraticCurveTo(0.215, -0.158, 0.198, -0.168);
-    shape.lineTo(0.055, -0.098);
-    shape.bezierCurveTo(0.03, -0.088, 0.016, -0.074, 0, -0.074);
-    shape.bezierCurveTo(-0.016, -0.074, -0.03, -0.088, -0.055, -0.098);
-    shape.lineTo(-0.198, -0.168);
-    shape.quadraticCurveTo(-0.215, -0.158, -0.194, -0.147);
-    shape.lineTo(-0.055, -0.088);
-    shape.bezierCurveTo(-0.03, -0.078, -0.016, -0.064, 0, -0.064);
-    const body = new THREE.ExtrudeGeometry(shape, {
-        depth: 0.01, bevelSize: 0.002, bevelThickness: 0.002, bevelSegments: 3,
-    }).translate(0, 0, -0.013);
+    // The bar and shoulders the cloth was draped over.
+    const arms = standOf(CUT).arms.slice(0, 2).flatMap(({ from, to, thick, flat }) => [1, -1].map(side => {
+        const x = (to[0] - from[0]) * side, y = to[1] - from[1];
+        return new THREE.CapsuleGeometry(thick * 0.85, Math.hypot(x, y), 8, 20).scale(1, 1, 1 / flat)
+            .rotateZ(Math.atan2(-x, y)).translate(((from[0] + to[0]) / 2) * side, (from[1] + to[1]) / 2, 0);
+    }));
+    const body = mergeGeometries(arms).scale(SCALE / 100, SCALE / 100, SCALE / 100).translate(0, TEE_TOP, 0);
     return [mergeGeometries([neck, tip, socket]), body];
 }
 
-function shirtGeometry(height: number, collar = true) {
-    const geometry = new THREE.PlaneGeometry(TOP_WIDTH, height, 96, 64);
-    const { position, uv } = geometry.attributes;
-    const colors = new THREE.BufferAttribute(new Float32Array(position.count * 3), 3);
-    for (let i = 0; i < position.count; i++) {
-        // Concentrate vertices at the neckline without stretching the photo.
-        const u = uv.getX(i) * 2 - 1;
-        const x = TOP_WIDTH / 2 * (0.22 * u + 0.78 * u ** 3);
-        const drop = height * (1 - uv.getY(i)) ** 2;
-        // The back panel sits behind the hanger inside the front collar seam.
-        const radius = Math.hypot(x / 0.042, drop / 0.045);
-        const inside = collar ? 1 - THREE.MathUtils.smoothstep(radius, 0.8, 0.95) : 0;
-        position.setXYZ(i, x, height / 2 - drop, -0.024 * inside);
-        uv.setXY(i, x / TOP_WIDTH + 0.5, 1 - drop / height);
-        const shade = 1 - inside * 0.48;
-        colors.setXYZ(i, shade, shade, shade);
+/** One panel of a tee for sale: the cloth and seams of the studio's tee, with the print taken from the product photo. */
+function photoPanel(photo: HTMLImageElement, side: Side, match?: string) {
+    const make = (size: number) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = size;
+        return canvas;
+    };
+    const cm = photo.width * PHOTO_CM, unit = 1024 / TEX, [u, v] = uvOf(0, 0);
+    const print = make(1024), ink = print.getContext("2d", { willReadFrequently: true })!;
+    ink.imageSmoothingQuality = "high";
+    ink.drawImage(photo, u * 1024 - (photo.width / 2 / cm) * unit, v * 1024, (photo.width / cm) * unit, (photo.height / cm) * unit);
+    // The plain cloth beside the hem gives the colour of the whole tee.
+    const patch = ink.getImageData((u + 18 / TEX) * 1024, (v + 56 / TEX) * 1024, 32, 32).data;
+    const cloth = [0, 1, 2].map(c => Math.round(patch.reduce((sum, value, i) => (i % 4 === c ? sum + value : sum), 0) / 1024));
+    // Black in the photos is so deep that no fold would show on it.
+    const black = Math.max(...cloth) < 32;
+    const hex = black ? "#1d1d20" : match ?? `#${cloth.map(value => value.toString(16).padStart(2, "0")).join("")}`;
+    if (match && !black) {
+        // The two photos of a tee differ in tint: bring this one to the colour of the other.
+        const shift = cloth.map((value, c) => parseInt(match.slice(1 + c * 2, 3 + c * 2), 16) - value);
+        const pixels = ink.getImageData(0, 0, 1024, 1024);
+        for (let i = 0; i < pixels.data.length; i++) if (i % 4 < 3) pixels.data[i] += shift[i % 4];
+        ink.putImageData(pixels, 0, 0);
     }
-    geometry.setAttribute("color", colors);
-    return geometry;
+    // Only the middle of the photo is used, faded out before its own collar, seams and folds.
+    ink.globalCompositeOperation = "destination-in";
+    const fade = (across: boolean, from: number, to: number) => {
+        const [a, b] = across ? [uvOf(from, 0)[0], uvOf(to, 0)[0]] : [uvOf(0, from)[1], uvOf(0, to)[1]];
+        const gradient = ink.createLinearGradient(across ? a * 1024 : 0, across ? 0 : a * 1024, across ? b * 1024 : 0, across ? 0 : b * 1024);
+        [[0, 0], [0.06, 1], [0.94, 1], [1, 0]].forEach(([at, alpha]) => gradient.addColorStop(at, `rgb(0 0 0 / ${alpha})`));
+        ink.fillStyle = gradient;
+        ink.fillRect(0, 0, 1024, 1024);
+    };
+    fade(true, -26, 26);
+    fade(false, side === "front" ? 10.5 : 3.5, 73);
+    const shirt = { garment, color: { id: "", label: "", hex }, layers: [] };
+    const panel = make(1024), sleeve = make(512);
+    paintPanel(panel, shirt, side);
+    const ctx = panel.getContext("2d")!;
+    ctx.resetTransform();
+    if (black) ctx.globalCompositeOperation = "lighten";
+    ctx.drawImage(print, 0, 0);
+    paintPanel(sleeve, shirt, "sleeve");
+    return { hex, panel, sleeve };
 }
 
 type Hung = {
     group: THREE.Group; base: number;
-    /** Hanger body and photos: flattened mid-turn so the flat tee keeps the hanger hidden. */
-    card: THREE.Group;
+    dressed: boolean;
     /** Turn around the hook, 0 = front, PI = back. */
     flip: number; flipSpin: number; flipTarget: number; hasBack: boolean;
 };
@@ -272,70 +297,69 @@ export default function WallLight() {
             color: "#909296", metalness: 0.95, roughness: 0.24, envMap: environment, envMapIntensity: 0.6,
         }));
         const matteBlack = keep(new THREE.MeshStandardMaterial({ color: "#111111", roughness: 0.76 }));
-        const loader = new THREE.TextureLoader();
-        const images = new Map<string, Promise<THREE.Texture>>();
-        const load = (url: string) => {
-            if (!images.has(url)) images.set(url, loader.loadAsync(url).then(texture => {
-                if (disposed) texture.dispose();
-                else keep(texture);
-                return texture;
-            }));
-            return images.get(url)!;
+        const relieved = { knit: keep(knitRelief()), rib: keep(ribRelief()) };
+        const cloths: { cloth: Cloth; sway: { twist: number; speed: number; turning: number } }[] = [];
+        const image = async (url: string) => {
+            const picture = new Image();
+            picture.src = url;
+            await picture.decode();
+            return picture;
         };
-        const photo = (texture: THREE.Texture, side: THREE.Side, collar = true) => {
+        const painted = (canvas: HTMLCanvasElement) => {
+            const texture = keep(new THREE.CanvasTexture(canvas));
+            texture.flipY = false; // like the UVs of a GLB
             texture.colorSpace = THREE.SRGBColorSpace;
             texture.anisotropy = 8;
-            const { width, height } = texture.image as HTMLImageElement;
-            const h = TOP_WIDTH * height / width;
-            const mesh = new THREE.Mesh(
-                keep(shirtGeometry(h, collar)),
-                // The mockup already contains fabric lighting. Preserve the original seam
-                // and leave headroom for the key light without filmic highlight compression.
-                // Edges are decontaminated in the image files, so soft alpha blends without a halo.
-                keep(new THREE.MeshLambertMaterial({
-                    map: texture, color: "#bdbdbd", vertexColors: true, toneMapped: false,
-                    transparent: true, alphaTest: 0.02, side,
-                })),
-            );
-            mesh.castShadow = true;
-            mesh.position.y = -COLLAR_DROP - h / 2;
-            return mesh;
+            return texture;
+        };
+        /** Puts the tee on its hanger once it comes near the view. A missing photo leaves the hanger empty. */
+        const dress = async (item: Hung, i: number) => {
+            item.dressed = true;
+            const outfit = outfits[i % outfits.length], backImage = findProduct(outfit.topSlug)?.images[1];
+            const [front, back] = await Promise.all([image(outfit.topImage), backImage ? image(backImage).catch(() => null) : null]);
+            if (disposed) return;
+            const { hex, panel, sleeve } = photoPanel(front, "front");
+            const maps = { front: painted(panel), back: back && painted(photoPanel(back, "back", hex).panel), sleeve: painted(sleeve), collar: null };
+            const inside = keep(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.BackSide, color: new THREE.Color(hex).multiplyScalar(EXPOSURE), toneMapped: false }));
+            const tee = new THREE.Group();
+            tee.scale.setScalar(SCALE);
+            tee.position.y = TEE_TOP - (CUT.long / 200) * SCALE;
+            for (const name of ["front", "back", "sleeve", "collar"] as const) {
+                const geometry = cloths[i % SWAYS].cloth.geometry[name], collar = name === "collar";
+                const outside = new THREE.Mesh(geometry, keep(new THREE.MeshLambertMaterial({
+                    vertexColors: true, // no shine at all: under this lamp it would turn black cloth grey
+                    color: new THREE.Color(maps[name] ? "#fff" : hex).multiplyScalar(EXPOSURE), map: maps[name], toneMapped: false,
+                    normalMap: collar ? relieved.rib : relieved.knit, normalScale: new THREE.Vector2().setScalar(collar ? 0.8 : 0.35),
+                })));
+                outside.castShadow = outside.receiveShadow = true;
+                const lining = new THREE.Mesh(geometry, inside);
+                lining.receiveShadow = true;
+                tee.add(outside, lining);
+            }
+            item.group.add(tee);
+            item.hasBack = !!back;
+            start();
         };
 
         const hung: Hung[] = Array.from({ length: HANGERS }, (_, i) => {
-            const outfit = outfits[i % outfits.length];
             const group = new THREE.Group();
             const neck = new THREE.Mesh(neckGeometry, steel);
             const body = new THREE.Mesh(bodyGeometry, matteBlack);
             neck.castShadow = body.castShadow = true;
-            const card = new THREE.Group();
-            card.add(body);
-            group.add(neck, card);
+            group.add(neck, body);
             scene.add(group);
-
-            const item: Hung = {
-                group, card, base: i * SPACING,
+            return {
+                group, dressed: false, base: i * SPACING,
                 flip: 0, flipSpin: 0, flipTarget: 0, hasBack: false,
             };
-            const backImage = findProduct(outfit.topSlug)?.images[1];
-
-            load(outfit.topImage).then(top => {
-                if (disposed) return;
-                card.add(photo(top, backImage ? THREE.FrontSide : THREE.DoubleSide));
-                start();
-            }).catch(() => {}); // a missing photo leaves the empty hanger
-            if (backImage) load(backImage).then(texture => {
-                if (disposed) return;
-                const back = photo(texture, THREE.FrontSide, false); // seen from behind: no collar opening
-                back.rotation.y = Math.PI;
-                back.position.z = BACK_Z;
-                card.add(back);
-                item.hasBack = true;
-                start();
-            }).catch(() => {}); // no back photo: the tee simply does not turn
-
-            return item;
         });
+        new GLTFLoader().loadAsync(`/printing/tee/${CUT.id}.glb`).then(({ scene: model, animations }) => {
+            if (disposed) return;
+            const nodes: Record<string, THREE.Mesh> = {};
+            model.traverse(node => { if (node instanceof THREE.Mesh) nodes[node.name] = node; });
+            for (let i = 0; i < SWAYS; i++) cloths.push({ cloth: keep(makeCloth(nodes, animations[0], CUT)), sway: { twist: 0, speed: 0, turning: 0 } });
+            start();
+        }).catch(() => {}); // without the model the hangers stay empty
 
         const centre = () => hung.reduce((a, b) => Math.abs(b.group.position.x) < Math.abs(a.group.position.x) ? b : a);
         const flip = (item: Hung) => {
@@ -410,11 +434,17 @@ export default function WallLight() {
                         if (Math.abs(item.flipTarget - item.flip) + Math.abs(item.flipSpin) > 1e-3) busy = true;
                         else item.flip = item.flipTarget;
                     }
-                    item.group.rotation.set(0, item.flip, 0);
-                    item.card.scale.z = 1 - 0.95 * Math.abs(Math.sin(item.flip));
-                    item.card.position.z = -0.008 * (1 - item.card.scale.z); // squash about the hook socket
+                    item.group.rotation.set(0, item.flip, -0.06 * velocity); // the hem trails along the rail
                 }
             }
+            hung.forEach((item, i) => {
+                if (cloths.length && !item.dressed && Math.abs(item.group.position.x) < SPACING * 2.6) dress(item, i).catch(() => {});
+            });
+            cloths.forEach(({ cloth, sway }, slot) => {
+                trail(sway, reduced ? 0 : -hung.reduce((sum, item, i) => (i % SWAYS === slot ? sum + item.flipSpin : sum), 0), elapsed);
+                cloth.move(now / 1000 + slot * 1.7, reduced ? 0 : BREEZE, sway.twist);
+            });
+            if (cloths.length && !reduced) busy = true;
 
             const current = indexAt(offset);
             if (current !== committed) {
@@ -459,7 +489,7 @@ export default function WallLight() {
             spot.intensity = SPOT * level;
             stage.style.setProperty("--stage-level", String(level));
             renderer.render(scene, camera);
-            // Render only while something moves: a still rack costs nothing.
+            // Off screen, or still for reduced motion, the rack costs nothing.
             frame = busy && inView ? requestAnimationFrame(tick) : 0;
         };
 
@@ -478,8 +508,9 @@ export default function WallLight() {
             const rect = stage.getBoundingClientRect();
             pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
             raycaster.setFromCamera(pointer, camera);
-            const hit = raycaster.intersectObjects(hung.map(item => item.group), true)[0];
-            return hit && hung.find(entry => entry.group === hit.object.parent || entry.card === hit.object.parent);
+            const at = raycaster.ray.at(-raycaster.ray.origin.z / raycaster.ray.direction.z, new THREE.Vector3()); // where the tees hang
+            if (at.y > TEE_TOP || at.y < TEE_TOP - (CUT.long / 100) * SCALE) return;
+            return hung.find(item => Math.abs(item.group.position.x - at.x) < 0.24);
         };
         const onPointerMove = (event: PointerEvent) => {
             if (!drag && event.pointerType === "mouse") {

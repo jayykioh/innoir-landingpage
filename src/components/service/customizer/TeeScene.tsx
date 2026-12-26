@@ -9,8 +9,8 @@ import type { OrbitControls as Controls } from "three-stdlib";
 import { useMarket } from "@/components/Market";
 import type { Side } from "@/data/printing";
 import { clampTransform, type Transform } from "@/lib/printing/geometry";
-import { cmOf, CUTS, standOf, TEX, type Cut } from "@/lib/printing/pattern";
-import { makeCloth, type Locate } from "./cloth";
+import { cmOf, CUTS, standOf, type Cut } from "@/lib/printing/pattern";
+import { knitRelief, makeCloth, ribRelief, trail, type Locate } from "./cloth";
 import { cutOf, layout, paintPanel, type Layer, type Shirt } from "./tee";
 
 export type StageApi = {
@@ -56,32 +56,6 @@ type Panels = Record<Side | "sleeve", THREE.CanvasTexture>;
 /** What the parts of the scene tell each other between renders. */
 type Shared = RefObject<{ overPrint: boolean; overHandle: boolean; rest: () => void }>;
 
-/** Tiling relief of the cloth from a height map: knit for the body, ribs for the collar. */
-function relief(size: number, repeatCm: number, height: (x: number, y: number) => number) {
-    const data = new Uint8Array(size * size * 4);
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-        const at = (dx: number, dy: number) => height(((x + dx + size) % size) / size, ((y + dy + size) % size) / size);
-        const normal = new THREE.Vector3(at(-1, 0) - at(1, 0), at(0, -1) - at(0, 1), 1).normalize();
-        data.set([normal.x * 127 + 128, normal.y * 127 + 128, normal.z * 127 + 128, 255], (y * size + x) * 4);
-    }
-    const texture = new THREE.DataTexture(data, size, size);
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.setScalar(TEX / repeatCm);
-    texture.magFilter = THREE.LinearFilter;
-    texture.minFilter = THREE.LinearMipmapLinearFilter;
-    texture.generateMipmaps = true;
-    texture.anisotropy = 8;
-    texture.needsUpdate = true;
-    return texture;
-}
-const wave = (value: number) => Math.sin(value * 2 * Math.PI);
-/** Columns of V-shaped loops, a little uneven. */
-const knit = (x: number, y: number) => {
-    const column = Math.abs(((x * 12) % 1) - 0.5) * 2;
-    return 0.55 * Math.sqrt(1 - column * column * 0.96) + 0.3 * wave(y * 16 + column * 0.5) + 0.35 * wave(x + wave(y) * 0.2) * wave(y * 2 + wave(x) * 0.3);
-};
-const rib = (x: number) => 1.6 * Math.sqrt(Math.abs(Math.sin(x * 4 * Math.PI)));
-
 /** The print under a spot on a panel, the topmost first. */
 const layerAt = (layers: Layer[], side: Side, x: number, y: number) => layers.findLast(layer => {
     if (layer.side !== side) return false;
@@ -100,7 +74,7 @@ function Tee({ garment, color, layers, active, onSelect, onChange, frame, shared
     const change = useRef(onChange);
     useEffect(() => { change.current = onChange; });
 
-    const relieved = useMemo(() => ({ knit: relief(256, 2, knit), rib: relief(64, 0.9, rib) }), []);
+    const relieved = useMemo(() => ({ knit: knitRelief(), rib: ribRelief() }), []);
     const panels = useMemo(() => Object.fromEntries((["front", "back", "sleeve"] as const).map(name => {
         const canvas = document.createElement("canvas");
         canvas.width = canvas.height = name === "sleeve" ? 1024 : 2048;
@@ -139,12 +113,9 @@ function Tee({ garment, color, layers, active, onSelect, onChange, frame, shared
         // Turning the tee leaves its hem behind; a damped spring brings it back.
         const yaw = (controls as Controls | null)?.getAzimuthalAngle() ?? 0;
         const turning = step ? (THREE.MathUtils.euclideanModulo(yaw - state.yaw + Math.PI, 2 * Math.PI) - Math.PI) / step : 0;
-        state.speed += moving ? (turning - state.turning) * 0.35 : 0;
-        state.speed -= (48 * state.twist + 4 * state.speed) * step;
-        state.twist = THREE.MathUtils.clamp(state.twist + state.speed * step, -0.5, 0.5);
         state.yaw = yaw;
-        state.turning = turning;
-        if (!moving || Math.abs(state.twist) + Math.abs(state.speed) < 1e-4) state.twist = state.speed = 0;
+        trail(state, turning, step);
+        if (!moving) state.twist = state.speed = 0;
         cloth.move(state.time, state.strength, state.twist);
         drawFrame(frame, active, active && cloth.locate[active.side], camera, size);
         if (state.strength || state.twist) invalidate();

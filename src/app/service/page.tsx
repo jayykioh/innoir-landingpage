@@ -24,7 +24,7 @@ export default function ServicePage() {
         <main className="min-h-screen overflow-x-clip bg-black text-white selection:bg-white selection:text-black">
             <Header />
             <CatalogueLauncher>
-                <div>
+                <div className="relative z-10">
                     <h1 className="font-sans! text-[clamp(2rem,8vw,3.25rem)] font-extrabold! leading-[1.22] tracking-normal! text-balance uppercase lg:text-[clamp(2.25rem,3.1vw,3.5rem)]"><T text="In áo theo thiết kế của bạn" /></h1>
                     <p className="mt-5 max-w-md text-base leading-7 text-white/75">
                         <T text="Chọn hình in hoặc tải ảnh của bạn lên, chỉnh trên áo rồi lưu PNG để gửi cho INNOIR." />

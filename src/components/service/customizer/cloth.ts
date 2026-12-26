@@ -116,3 +116,40 @@ function locator(geometry: THREE.BufferGeometry): Locate {
         return true;
     };
 }
+
+/** Turning a tee at `turning` radians a second leaves its hem behind; a damped spring brings it back. */
+export function trail(state: { twist: number; speed: number; turning: number }, turning: number, step: number) {
+    state.speed += (turning - state.turning) * 0.35;
+    state.speed -= (48 * state.twist + 4 * state.speed) * step;
+    state.twist = THREE.MathUtils.clamp(state.twist + state.speed * step, -0.5, 0.5);
+    state.turning = turning;
+    if (Math.abs(state.twist) + Math.abs(state.speed) < 1e-4) state.twist = state.speed = 0;
+}
+
+/** Tiling relief of the cloth from a height map: knit for the body, ribs for the collar. */
+function relief(size: number, repeatCm: number, height: (x: number, y: number) => number) {
+    const data = new Uint8Array(size * size * 4);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+        const at = (dx: number, dy: number) => height(((x + dx + size) % size) / size, ((y + dy + size) % size) / size);
+        const normal = new THREE.Vector3(at(-1, 0) - at(1, 0), at(0, -1) - at(0, 1), 1).normalize();
+        data.set([normal.x * 127 + 128, normal.y * 127 + 128, normal.z * 127 + 128, 255], (y * size + x) * 4);
+    }
+    const texture = new THREE.DataTexture(data, size, size);
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.setScalar(TEX / repeatCm);
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
+    texture.anisotropy = 8;
+    texture.needsUpdate = true;
+    return texture;
+}
+const wave = (value: number) => Math.sin(value * 2 * Math.PI);
+/** Columns of V-shaped loops, a little uneven. */
+const knit = (x: number, y: number) => {
+    const column = Math.abs(((x * 12) % 1) - 0.5) * 2;
+    return 0.55 * Math.sqrt(1 - column * column * 0.96) + 0.3 * wave(y * 16 + column * 0.5) + 0.35 * wave(x + wave(y) * 0.2) * wave(y * 2 + wave(x) * 0.3);
+};
+const rib = (x: number) => 1.6 * Math.sqrt(Math.abs(Math.sin(x * 4 * Math.PI)));
+export const knitRelief = () => relief(256, 2, knit);
+export const ribRelief = () => relief(64, 0.9, rib);

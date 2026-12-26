@@ -124,16 +124,6 @@ function clothBump() {
     return texture;
 }
 
-function softShadow() {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 256;
-    const ctx = canvas.getContext("2d")!;
-    ctx.filter = "blur(22px)";
-    ctx.fillStyle = "#000";
-    ctx.fillRect(56, 56, 144, 144);
-    return new THREE.CanvasTexture(canvas);
-}
-
 function edgeLines(along: "x" | "y") {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 32;
@@ -152,11 +142,10 @@ export default class BookScene {
     private renderer: THREE.WebGLRenderer;
     private scene = new THREE.Scene();
     private camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 40);
-    private stand = new THREE.Group(); // book, shadow and ground, turned together by the pointer
+    private stand = new THREE.Group(); // turned together by the pointer
     private book = new THREE.Group();
     private textures = new Map<number, THREE.CanvasTexture>();
     private bump = clothBump();
-    private shadow: THREE.Mesh;
     private leftPage: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhongMaterial>;
     private rightPage: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhongMaterial>;
     private sheetFront: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhongMaterial>;
@@ -235,11 +224,6 @@ export default class BookScene {
             }
         }
 
-        this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: softShadow(), transparent: true, opacity: 0.85, depthWrite: false }));
-        const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.ShadowMaterial({ opacity: 0.5 }));
-        floor.position.z = -BOARD - 0.004;
-        floor.receiveShadow = true;
-        this.stand.add(this.shadow, floor);
         this.pose();
         if (!o.reduced) this.peeking = window.setInterval(() => this.peek(), 4500);
     }
@@ -417,9 +401,6 @@ export default class BookScene {
         const lean = Math.max(1 - k, 0);
         this.book.rotation.set(0, -LEAN * lean, -0.04 * lean);
         this.book.position.set(shift, 0, 0.03 * lean);
-        const spread = single || first || end ? 1 : 2;
-        this.shadow.scale.set(spread * 1.78 + 0.1, RATIO * 1.86, 1);
-        this.shadow.position.set(shift + (single || k < 0.5 ? 0.52 : k > last - 0.5 ? -0.48 : 0.02), -0.04, -BOARD - 0.002);
         this.stand.rotation.set(this.view.pitch, this.view.yaw, 0);
         this.stand.updateMatrixWorld(true);
     }
