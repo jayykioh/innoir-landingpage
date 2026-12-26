@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Price, T } from "@/components/Market";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -30,10 +29,10 @@ export default function ServicePage() {
                     <p className="mt-5 max-w-md text-base leading-7 text-white/75">
                         <T text="Chọn hình in hoặc tải ảnh của bạn lên, chỉnh trên áo rồi lưu PNG để gửi cho INNOIR." />
                     </p>
-                    <p className="mt-8 text-xl font-bold"><Price value={pricing.custom.min} /> – <Price value={pricing.custom.max} /> / <T text="áo" /></p>
+                    <p className="mt-8 text-xl font-bold"><Price value={pricing.min} /> – <Price value={pricing.max} /> / <T text="áo" /></p>
                     <p className="mt-1 max-w-md text-sm leading-6 text-white/65"><T text={policy.leadTime} /></p>
                     <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-                        <Link href={routes.serviceCustomize} className={`${BUTTON} bg-white text-black hover:bg-zinc-300`}><T text="Thiết kế áo" /></Link>
+                        <a href="#studio" className={`${BUTTON} bg-white text-black hover:bg-zinc-300`}><T text="Thiết kế áo" /></a>
                         <a href={siteConfig.social.instagram.url} target="_blank" rel="noreferrer" className={TEXT_LINK}>Instagram</a>
                         <a href={siteConfig.social.whatsapp.url} target="_blank" rel="noreferrer" className={TEXT_LINK}>WhatsApp</a>
                     </div>

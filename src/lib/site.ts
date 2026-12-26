@@ -81,7 +81,6 @@ export const routes = {
   invitationCreate: "/invitation/create",
   links: "/links",
   service: "/service",
-  serviceCustomize: "/service/customize",
 } as const;
 
 export function absoluteUrl(path = "/") {
