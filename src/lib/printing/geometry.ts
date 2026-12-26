@@ -27,9 +27,8 @@ export function clampTransform(area: Rect, aspect: number, t: Transform): Transf
     return { x: clamp(t.x, halfX, 1 - halfX), y: clamp(t.y, halfY, 1 - halfY), s, r };
 }
 
-/** Physical print size and effective DPI, only when the area has a calibrated width. */
-export function printDimensions(area: Rect & { widthCm?: number }, aspect: number, t: Transform, pixelWidth: number) {
-    if (!area.widthCm) return null;
-    const widthCm = t.s * area.widthCm;
+/** Print size in cm and its effective DPI, for an area measured in cm. */
+export function printDimensions(area: Rect, aspect: number, t: Transform, pixelWidth: number) {
+    const widthCm = t.s * area.w;
     return { widthCm, heightCm: widthCm / aspect, dpi: pixelWidth / (widthCm / 2.54) };
 }

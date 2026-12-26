@@ -1,22 +1,25 @@
-// Draws the tee: real cloth, tinted, with the prints lying in its folds.
-import { placements, VIEWBOX, type Garment, type GarmentColor, type Side } from "@/data/printing";
-import { artworkBox, type Transform } from "@/lib/printing/geometry";
+// Everything about a dressed tee that needs no 3D: its prints, the cloth textures, and the files a customer saves.
+import { placements, type Garment, type GarmentColor, type Side } from "@/data/printing";
+import { artworkBox, printDimensions, type Transform } from "@/lib/printing/geometry";
+import { CUTS, outline, TEX, uvOf, type Cut } from "@/lib/printing/pattern";
 
 export type Layer = {
     id: number;
     side: Side;
     image: HTMLImageElement;
+    /** The image at the size the tee needs, quick to paint while it is dragged. */
+    picture: HTMLCanvasElement;
     name: string;
     placementId: string;
     transform: Transform;
 };
 
 export type Shirt = { garment: Garment; color: GarmentColor; layers: Layer[] };
-export type Cloth = Record<Side, HTMLImageElement>;
 
 export const placementOf = (id: string) => placements.find(item => item.id === id)!;
+export const cutOf = (garment: Garment): Cut => CUTS.find(item => item.id === garment.cut)!;
 
-/** Where the artwork sits in preview coordinates for a given transform. */
+/** Where the artwork sits on its panel, in cm. */
 export function layout(state: Layer) {
     const { area } = placementOf(state.placementId);
     const t = state.transform;
@@ -24,76 +27,125 @@ export function layout(state: Layer) {
     return { area, aspect, cx: area.x + t.x * area.w, cy: area.y + t.y * area.h, ...artworkBox(area, aspect, t) };
 }
 
-/** The photographed cloth of both sides, made by `npm run tee`. */
-export async function loadCloth(): Promise<Cloth> {
-    const [front, back] = await Promise.all(["front", "back"].map(async side => {
-        const image = new Image();
-        image.src = `/printing/tee/${side}.webp`;
-        await image.decode();
-        return image;
-    }));
-    return { front, back };
-}
+export const printSize = ({ image, placementId, transform }: Layer) =>
+    printDimensions(placementOf(placementId).area, image.naturalWidth / image.naturalHeight, transform, image.naturalWidth);
 
-/** Box of the tee in preview coordinates. */
-export function teeBox(cloth: HTMLImageElement, garment: Garment) {
-    const w = 960 * garment.width, h = (960 * cloth.naturalHeight) / cloth.naturalWidth;
-    return { x: (VIEWBOX.w - w) / 2, y: (VIEWBOX.h - h) / 2, w, h };
-}
-
-/** Paints one side on a canvas of its own, whatever its size. */
-export function paintSide(canvas: HTMLCanvasElement, cloth: Cloth, { garment, color, layers }: Shirt, side: Side) {
+export function shrink(image: HTMLImageElement) {
+    const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
     const ctx = canvas.getContext("2d")!;
-    const { x, y, w, h } = teeBox(cloth[side], garment);
-    ctx.setTransform(canvas.width / VIEWBOX.w, 0, 0, canvas.height / VIEWBOX.h, 0, 0);
-    ctx.globalCompositeOperation = "source-over";
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas;
+}
+
+/** Paints one panel, flat as it is cut: cloth, seams, prints. The 3D tee wears it as a texture. */
+export function paintPanel(canvas: HTMLCanvasElement, { garment, color, layers }: Shirt, panel: Side | "sleeve") {
+    const cut = cutOf(garment);
+    const ctx = canvas.getContext("2d")!;
+    const unit = canvas.width / TEX;
+    const [ox, oy] = uvOf(0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingQuality = "high";
     ctx.fillStyle = color.hex;
-    ctx.fillRect(0, 0, VIEWBOX.w, VIEWBOX.h);
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(unit, 0, 0, unit, ox * canvas.width, oy * canvas.height);
+
+    const line = (points: [number, number][], width: number, alpha: number) => {
+        ctx.beginPath();
+        points.forEach(([x, y]) => ctx.lineTo(x, y));
+        ctx.lineWidth = width;
+        ctx.strokeStyle = `rgb(0 0 0 / ${alpha})`;
+        ctx.stroke();
+    };
+    const stitches = (points: [number, number][]) => {
+        ctx.setLineDash([0.28, 0.1]);
+        line(points, 0.07, 0.3);
+        ctx.setLineDash([]);
+    };
+    const across = (y: number): [number, number][] => [[-TEX / 2, y], [TEX / 2, y]];
+    const hem = panel === "sleeve" ? cut.sleeve : cut.long;
+    stitches(across(hem - 2.4));
+    stitches(across(hem - 1.9));
+    if (panel !== "sleeve") {
+        const { side, hole, shoulder, neck } = outline(cut, panel === "front" ? cut.neckFront : cut.neckBack);
+        for (const edge of [side, hole, shoulder]) for (const sign of [1, -1]) {
+            const seam = edge.map(([x, y]): [number, number] => [x * sign, y]);
+            line(seam, 0.5, 0.12);
+            line(seam, 0.1, 0.3);
+        }
+        line(neck, 0.5, 0.2);
+        stitches(neck.map(([x, y]) => [x * 1.05, y + 0.5]));
+    }
+
     for (const layer of layers) {
-        if (layer.side !== side) continue;
+        if (layer.side !== panel) continue;
         const box = layout(layer);
         ctx.save();
         ctx.translate(box.cx, box.cy);
         ctx.rotate(layer.transform.r * Math.PI / 180);
-        ctx.drawImage(layer.image, -box.w / 2, -box.h / 2, box.w, box.h);
+        ctx.drawImage(layer.picture, -box.w / 2, -box.h / 2, box.w, box.h);
         ctx.restore();
     }
-    // The folds darken cloth and print alike; then everything outside the tee goes.
-    ctx.globalCompositeOperation = "multiply";
-    ctx.drawImage(cloth[side], x, y, w, h);
-    ctx.globalCompositeOperation = "destination-in";
-    ctx.drawImage(cloth[side], x, y, w, h);
 }
 
-export async function exportMockup(shirt: Shirt, labels: Record<Side, string>, summary: string) {
-    const cloth = await loadCloth();
-    const canvas = document.createElement("canvas");
-    canvas.width = VIEWBOX.w * 3;
-    canvas.height = (VIEWBOX.h + 220) * 1.5;
-    const ctx = canvas.getContext("2d")!;
-    ctx.scale(1.5, 1.5);
-    ctx.fillStyle = "#4a4a48";
-    ctx.fillRect(0, 0, 2000, VIEWBOX.h + 220);
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 34px sans-serif";
-    ctx.fillText("INNOIR   /   " + summary, 40, 64, 1920);
-    ctx.textAlign = "center";
-    for (const side of ["front", "back"] as const) {
-        const left = side === "front" ? 0 : VIEWBOX.w;
-        const tee = document.createElement("canvas");
-        tee.width = VIEWBOX.w * 1.5;
-        tee.height = VIEWBOX.h * 1.5;
-        paintSide(tee, cloth, shirt, side);
-        ctx.drawImage(tee, left, 100, VIEWBOX.w, VIEWBOX.h);
-        ctx.font = "bold 34px sans-serif";
-        ctx.fillText(labels[side], left + 500, VIEWBOX.h + 146);
-        ctx.font = "24px sans-serif";
-        ctx.fillText(shirt.layers.filter(item => item.side === side).map(item => item.name).join("  /  "), left + 500, VIEWBOX.h + 186, 930);
-    }
-    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("PNG")), "image/png"));
+export const cm = (value: number) => Math.round(value * 10) / 10;
+
+function download(blob: Blob, name: string) {
     const url = URL.createObjectURL(blob);
-    const link = Object.assign(document.createElement("a"), { href: url, download: "innoir-" + shirt.garment.id + "-" + shirt.color.id + ".png" });
-    link.click();
+    Object.assign(document.createElement("a"), { href: url, download: name }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const fileName = ({ garment, color }: Shirt) => `innoir-${garment.id}-${color.id}`;
+
+/** One picture with both sides, as they look in 3D. */
+export async function saveMockup(shirt: Shirt, shoot: (side: Side, size: number) => HTMLCanvasElement, labels: Record<Side, string>, summary: string) {
+    const SIZE = 1500;
+    const canvas = document.createElement("canvas");
+    canvas.width = SIZE * 2;
+    canvas.height = SIZE + 300;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#4a4a48";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 50px sans-serif";
+    ctx.fillText("INNOIR   /   " + summary, 60, 96, canvas.width - 120);
+    ctx.textAlign = "center";
+    (["front", "back"] as const).forEach((side, index) => {
+        ctx.drawImage(shoot(side, SIZE), index * SIZE, 110);
+        const middle = (index + 0.5) * SIZE;
+        ctx.font = "bold 50px sans-serif";
+        ctx.fillText(labels[side], middle, SIZE + 190);
+        ctx.font = "36px sans-serif";
+        ctx.fillText(shirt.layers.filter(item => item.side === side).map(item => {
+            const { widthCm, heightCm } = printSize(item);
+            return `${item.name} (${Math.round(widthCm)} × ${Math.round(heightCm)} cm)`;
+        }).join("  /  "), middle, SIZE + 250, SIZE - 80);
+    });
+    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("PNG")), "image/png"));
+    download(blob, fileName(shirt) + ".png");
+}
+
+/** The design as data: measures for the press, the customer's own files at full size. `readDesign` opens it again. */
+export async function saveDesign(shirt: Shirt, sizes: Record<string, number>) {
+    const prints = await Promise.all(shirt.layers.map(async layer => {
+        const { widthCm, heightCm, dpi } = printSize(layer);
+        const { cx, cy } = layout(layer);
+        const own = /^(blob|data):/.test(layer.image.src); // the library holds small previews; INNOIR prints from its masters
+        const art = layer.image.src.startsWith("blob:") ? await fetch(layer.image.src).then(res => res.blob()).then(blob => new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(blob);
+        })) : own ? layer.image.src : new URL(layer.image.src).pathname;
+        return {
+            name: layer.name, side: layer.side, placement: layer.placementId,
+            print: { widthCm: cm(widthCm), heightCm: cm(heightCm), centreRightOfMiddleCm: cm(cx), centreBelowNeckPointCm: cm(cy), turnedClockwiseDeg: cm(layer.transform.r), dpi: own ? Math.round(dpi) : undefined },
+            transform: layer.transform, art,
+        };
+    }));
+    const file = { innoir: 1, garment: shirt.garment.id, color: shirt.color.id, colorHex: shirt.color.hex, sizes, patternCm: cutOf(shirt.garment), prints };
+    download(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }), fileName(shirt) + ".json");
 }

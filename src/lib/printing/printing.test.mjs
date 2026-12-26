@@ -1,6 +1,10 @@
 // Run with `npm test` (Node strips the TypeScript types).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { details, garments, placements } from "../../data/printing.ts";
+import { readDesign } from "./design.ts";
+import { CUTS, cmOf, uvOf } from "./pattern.ts";
 import { artworkBox, clampTransform, printDimensions } from "./geometry.ts";
 import { validateContact } from "./validation.ts";
 
@@ -34,12 +38,46 @@ test("clampTransform leaves a valid transform untouched", () => {
     assert.deepEqual(clampTransform(area, 1, { x: 0.5, y: 0.5, s: 0.5, r: 0 }), { x: 0.5, y: 0.5, s: 0.5, r: 0 });
 });
 
-test("printDimensions needs a calibrated width", () => {
-    assert.equal(printDimensions(area, 1, { x: 0.5, y: 0.5, s: 0.5, r: 0 }, 1000), null);
-    const size = printDimensions({ ...area, widthCm: 30 }, 2, { x: 0.5, y: 0.5, s: 0.5, r: 0 }, 1772);
+test("printDimensions reads the area as cm", () => {
+    const size = printDimensions({ ...area, w: 30, h: 40 }, 2, { x: 0.5, y: 0.5, s: 0.5, r: 0 }, 1772);
     close(size.widthCm, 15);
     close(size.heightCm, 7.5);
     assert.equal(Math.round(size.dpi), 300);
+});
+
+test("print areas lie on the cloth of every cut", () => {
+    for (const cut of CUTS) for (const { side, area } of placements) {
+        assert.ok(Math.max(-area.x, area.x + area.w) < cut.half - 1.2, `${cut.id} ${side}`);
+        assert.ok(area.y >= (side === "front" && area.x < 0 ? cut.neckFront : cut.neckBack) && area.y + area.h < cut.long - 3);
+        for (const [u, v] of [uvOf(-cut.half, 0), uvOf(cut.half, cut.long)]) assert.ok(u > 0 && u < 1 && v > 0 && v < 1);
+    }
+    for (const garment of garments) {
+        assert.ok(CUTS.some(cut => cut.id === garment.cut));
+        assert.ok(existsSync(`public/printing/tee/${garment.cut}.glb`));
+    }
+    const [x, y] = cmOf(...uvOf(7, 21));
+    close(x, 7);
+    close(y, 21);
+});
+
+const saved = {
+    innoir: 1, garment: "oversized", color: "black", sizes: { M: 2 },
+    prints: [{ name: "FLAME", side: "front", placement: "front-center", transform: { x: 0.5, y: 0.4, s: 0.5, r: 10 }, art: details[7].url }],
+};
+
+test("readDesign returns what was saved", () => {
+    assert.deepEqual(readDesign(JSON.stringify(saved)), {
+        garment: "oversized", color: "black", sizes: { M: 2 },
+        prints: [{ name: "FLAME", side: "front", placement: "front-center", transform: { x: 0.5, y: 0.4, s: 0.5, r: 10 }, art: details[7].url }],
+    });
+});
+
+test("readDesign refuses files that are broken or point elsewhere", () => {
+    const print = saved.prints[0];
+    for (const bad of ["{", "null", "[]", JSON.stringify({ ...saved, innoir: 9 }), JSON.stringify({ ...saved, garment: "hat" }), JSON.stringify({ ...saved, color: "pink" }),
+        ...[{ art: "https://example.com/a.png" }, { art: "data:text/html,x" }, { placement: "sleeve" }, { side: "back" }, { transform: { x: 0, y: 0, s: null, r: 0 } }, { transform: null }]
+            .map(change => JSON.stringify({ ...saved, prints: [{ ...print, ...change }] }))]) assert.equal(readDesign(bad), null, bad);
+    assert.deepEqual(readDesign(JSON.stringify({ ...saved, sizes: { M: -4, L: 1e9, hack: 3 } })).sizes, { M: 0, L: 999 });
 });
 
 const contact = { name: "Nguyen Van A", phone: "", dueDate: "", notes: "", rush: false, consent: true };

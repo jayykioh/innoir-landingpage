@@ -7,12 +7,14 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "tee": "node scripts/build-tee.mjs",
+    "tee": "node --experimental-strip-types --no-warnings scripts/build-tee.mjs",
     "catalog": "node --experimental-strip-types --no-warnings scripts/build-catalog.mjs",
     "test": "node --experimental-strip-types --no-warnings --test \"src/**/*.test.mjs\""
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
     "@tailwindcss/postcss": "^4.1.18",
     "@types/three": "^0.184.1",
     "@use-gesture/react": "^10.3.1",

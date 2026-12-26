@@ -4,27 +4,22 @@ import type { Rect, Transform } from "@/lib/printing/geometry";
 
 export type Side = "front" | "back";
 
-/** Preview coordinates: every garment is drawn in this box. */
-export const VIEWBOX = { w: 1000, h: 780 } as const;
-
 export type Placement = {
     id: string;
     label: string;
     side: Side;
     /** Only placements the print equipment supports should be enabled. */
     enabled: boolean;
-    /** Printable area in preview coordinates. */
-    area: Rect & {
-        /** Real printable width in cm. Leave undefined until measured: no cm or DPI is shown without it. */
-        widthCm?: number;
-    };
+    /** Printable area in cm on the panel, as seen from outside: x from the middle, y down from where the shoulder meets the neck. */
+    area: Rect;
     initial: Transform;
 };
 
+// Estimates that fit both cuts: replace with what the press can really print.
 export const placements: Placement[] = [
-    { id: "front-center", label: "Giữa ngực", side: "front", enabled: true, area: { x: 317, y: 140, w: 380, h: 500 }, initial: { x: 0.5, y: 0.3, s: 0.85, r: 0 } },
-    { id: "left-chest", label: "Ngực trái", side: "front", enabled: true, area: { x: 560, y: 185, w: 120, h: 120 }, initial: { x: 0.5, y: 0.5, s: 0.9, r: 0 } },
-    { id: "back-center", label: "Giữa lưng", side: "back", enabled: true, area: { x: 296, y: 100, w: 410, h: 540 }, initial: { x: 0.5, y: 0.3, s: 0.9, r: 0 } },
+    { id: "front-center", label: "Giữa ngực", side: "front", enabled: true, area: { x: -19, y: 12.5, w: 38, h: 50 }, initial: { x: 0.5, y: 0.34, s: 0.8, r: 0 } },
+    { id: "left-chest", label: "Ngực trái", side: "front", enabled: true, area: { x: 5, y: 14, w: 12, h: 12 }, initial: { x: 0.5, y: 0.5, s: 0.8, r: 0 } },
+    { id: "back-center", label: "Giữa lưng", side: "back", enabled: true, area: { x: -20, y: 6, w: 40, h: 56 }, initial: { x: 0.5, y: 0.34, s: 0.85, r: 0 } },
 ];
 
 export type GarmentColor = { id: string; label: string; hex: string };
@@ -36,8 +31,8 @@ export type Garment = {
     description?: string;
     colors: GarmentColor[];
     sizes: readonly string[];
-    /** Width next to the photographed boxy tee, which is 1. An estimate until INNOIR supplies photos of the other cuts. */
-    width: number;
+    /** 3D model: an id from lib/printing/pattern.ts. */
+    cut: string;
 };
 
 const BLACK = { id: "black", label: "Đen", hex: "#242424" };
@@ -50,14 +45,14 @@ export const garments: Garment[] = [
         label: "Áo thun basic",
         colors: [BLACK, WHITE],
         sizes: SIZES,
-        width: 0.88,
+        cut: "basic",
     },
     {
         id: "oversized",
         label: "Áo thun oversized",
         colors: [BLACK, WHITE],
         sizes: SIZES,
-        width: 1,
+        cut: "oversized",
     },
     {
         id: "own",
@@ -65,7 +60,7 @@ export const garments: Garment[] = [
         description: "Bạn mang áo đến shop. INNOIR sẽ kiểm tra chất liệu trước khi nhận in.",
         colors: [BLACK, WHITE, { id: "other", label: "Màu khác", hex: "#6b6b6b" }],
         sizes: SIZES,
-        width: 0.88,
+        cut: "basic",
     },
 ];
 
@@ -74,7 +69,7 @@ export const upload = {
     /** Technical limits for the browser preview, not business rules. */
     maxBytes: 20 * 1024 * 1024,
     maxPixels: 100_000_000,
-    /** Below this effective DPI a low-resolution warning shows (needs placement widthCm). */
+    /** Below this effective DPI a low-resolution warning shows of the customer's own picture. */
     minDpi: 150,
 };
 
