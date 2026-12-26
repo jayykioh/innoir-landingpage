@@ -96,7 +96,7 @@ export const cm = (value: number) => Math.round(value * 10) / 10;
 function download(blob: Blob, name: string) {
     const url = URL.createObjectURL(blob);
     Object.assign(document.createElement("a"), { href: url, download: name }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setTimeout(() => URL.revokeObjectURL(url), 60_000); // a busy machine starts the download late
 }
 const fileName = ({ garment, color }: Shirt) => `innoir-${garment.id}-${color.id}`;
 

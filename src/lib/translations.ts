@@ -281,6 +281,8 @@ const copy: Record<string, [string, string, string, string, string]> = {
     "Giá cuối cùng do shop xác nhận sau khi xem thiết kế.": ["The shop confirms the final price after seeing your design.", "ร้านจะยืนยันราคาสุดท้ายหลังดูดีไซน์", "최종 가격은 디자인 확인 후 매장에서 안내합니다.", "最終価格はデザイン確認後にお店が確定します。", "Den Endpreis bestätigt der Shop nach Ansicht des Designs."],
     "Lưu ảnh PNG": ["Save PNG", "บันทึก PNG", "PNG 저장", "PNGを保存", "PNG speichern"],
     "Gửi cả ảnh PNG và file in cho INNOIR.": ["Send both the PNG and the print file to INNOIR.", "ส่งทั้ง PNG และไฟล์พิมพ์ให้ INNOIR", "PNG와 인쇄 파일을 모두 INNOIR에 보내 주세요.", "PNGと印刷ファイルの両方をINNOIRへ送ってください。", "Sende das PNG und die Druckdatei an INNOIR."],
+    "Dừng chuyển động": ["Stop the movement", "หยุดการเคลื่อนไหว", "움직임 멈추기", "動きを止める", "Bewegung anhalten"],
+    "Cho áo đung đưa": ["Let the tee sway", "ให้เสื้อพลิ้วไหว", "티셔츠 흔들리게 하기", "Tシャツを揺らす", "Shirt schwingen lassen"],
     "Lưu file in": ["Save print file", "บันทึกไฟล์พิมพ์", "인쇄 파일 저장", "印刷ファイルを保存", "Druckdatei speichern"],
     "Không lưu được file in. Vui lòng thử lại.": ["The print file could not be saved. Please try again.", "บันทึกไฟล์พิมพ์ไม่สำเร็จ กรุณาลองใหม่", "인쇄 파일을 저장하지 못했습니다. 다시 시도해 주세요.", "印刷ファイルを保存できませんでした。もう一度お試しください。", "Die Druckdatei konnte nicht gespeichert werden. Bitte versuche es erneut."],
     "Không đọc được file thiết kế này.": ["This design file cannot be read.", "อ่านไฟล์ดีไซน์นี้ไม่ได้", "이 디자인 파일을 읽을 수 없습니다.", "このデザインファイルを読み込めません。", "Diese Designdatei lässt sich nicht lesen."],

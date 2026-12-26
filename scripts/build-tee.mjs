@@ -1,18 +1,19 @@
 // Makes the 3D tees: `npm run tee`.
-// Cuts the pattern of a tee, sews it, lets it fall on an invisible body as cloth, and writes public/printing/tee/<cut>.glb.
+// Cuts the pattern of a tee, sews it, hangs it on a hanger as cloth, lets a breeze through it, and writes public/printing/tee/<cut>.glb.
 // The UVs are the flat pattern itself, so a print keeps its real size and shape.
 import { mkdirSync, writeFileSync } from "node:fs";
-import { CUTS, outline, uvOf } from "../src/lib/printing/pattern.ts";
+import { CUTS, outline, standOf, uvOf } from "../src/lib/printing/pattern.ts";
 
 const OUT = "public/printing/tee";
 const H = 1.15; // distance between cloth points, cm
-const FRAMES = 240, SUB = 14, DT = 1 / 60 / SUB;
+const FRAMES = 300, SUB = 14, DT = 1 / 60 / SUB;
+// Then a breeze that repeats every LOOP frames, kept as a picture of the cloth every GAIT frames and packed into MODES shapes.
+const LOOP = 300, GAIT = 4, MODES = 12;
 const only = process.argv[2];
 
 let seed = 7;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const mix = (a, b, t) => a + (b - a) * t;
-const step = t => { t = Math.min(Math.max(t, 0), 1); return t * t * (3 - 2 * t); };
 
 // ---------- pattern ----------
 const length = line => line.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - line[i][0], p[1] - line[i][1]), 0);
@@ -114,36 +115,17 @@ function sleeve({ sleeve: long, cuff, cap }, count) {
     return { ...made, width: lo };
 }
 
-// ---------- body ----------
-const K = 1.5; // the form is flatter than round
-let broad = 0, joint = 0; // its trunk and shoulders suit the cut, so that the front hangs clean
-/** Distance to the body, with the arms `angle` below the horizontal. */
-function bodyDistance(px, y, pz, arm) {
-    const z = pz * K;
-    let x = Math.max(Math.abs(px) - broad, 0);
-    let d = 1e9;
-    const add = (ax, ay, az, bx, by, bz, ra, rb, k) => {
-        const dx = bx - ax, dy = by - ay, dz = bz - az;
-        let t = ((x - ax) * dx + (y - ay) * dy + (z - az) * dz) / (dx * dx + dy * dy + dz * dz);
-        t = t < 0 ? 0 : t > 1 ? 1 : t;
-        const e = Math.hypot(x - ax - dx * t, y - ay - dy * t, z - az - dz * t) - ra - (rb - ra) * t;
-        const h = Math.max(k - Math.abs(d - e), 0) / k;
-        d = Math.min(d, e) - h * h * k * 0.25;
-    };
-    add(0, -17, 0.5, 0, -42, 0, 12.4, 10.5, 3);
-    add(0, -42, 0, 0, -64, -0.5, 10.5, 11.6, 6);
-    x = Math.abs(px);
-    add(3, -1.5, -2, joint - 1.5, -6.2, -1.5, 3.6, 5.4, 6);
-    add(0, -6, -2.5, 0, 14, 0.5, 6.2, 5.8, 5);
-    add(joint, -7, -1, arm.ex, arm.ey, -1.5, 5.6, 4.6, 4);
-    add(arm.ex, arm.ey, -1.5, arm.hx, arm.hy, 3, 4.5, 3.2, 1);
-    return d / K;
+// ---------- stand ----------
+/** Distance to the stand the tee hangs on: its post, shoulders and sleeve rods. */
+function standDistance(px, y, z, stand) {
+    const x = Math.abs(px);
+    let d = Math.hypot(x, z) - stand.post - 1.8; // room for what packing the movement rounds off
+    for (const { from: [ax, ay], to: [bx, by], thick, flat } of stand.arms) {
+        const dx = bx - ax, dy = by - ay, t = Math.min(Math.max(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0), 1);
+        d = Math.min(d, Math.hypot(x - ax - dx * t, y - ay - dy * t, z * flat) - thick);
+    }
+    return d;
 }
-const armAt = angle => {
-    const c = Math.cos(angle), s = Math.sin(angle), c2 = Math.cos(angle + 0.12), s2 = Math.sin(angle + 0.12);
-    const ex = joint + 30 * c, ey = -7 - 30 * s;
-    return { ex, ey, hx: ex + 26 * c2, hy: ey - 26 * s2, c, s };
-};
 
 // ---------- sewing ----------
 function sew(cut) {
@@ -187,22 +169,22 @@ function sew(cut) {
     const id = new Map(), knot = new Int32Array(base);
     for (let i = 0; i < base; i++) { const r = find(i); if (!id.has(r)) id.set(r, id.size); knot[i] = id.get(r); }
 
-    // Before it falls: a wide tube around the body and two around the arms.
+    // Before it falls: a wide tube with two more for the sleeves.
     const n = id.size, at = new Float64Array(n * 3), hits = new Uint8Array(n);
-    const arm = armAt(0.2);
+    const joint = cut.half - 10, tilt = { c: Math.cos(0.5), s: Math.sin(0.5) }; // sleeves held out
     const place = (part, [x, y], v) => {
         if (part.name === "front" || part.name === "back") {
             const s = part.name === "front" ? 1 : -1;
             const under = Math.max(0, -y - (Math.max(Math.abs(x) - cut.neck, 0) / (cut.half - cut.neck)) * cut.drop);
-            return [x * s, y + 2.5, s * 16 * Math.sqrt(Math.max(0, 1 - (x / cut.half) ** 2)) * Math.min(1, Math.sqrt(under / 9))];
+            return [x * s, y + 2.5, s * 11 * Math.sqrt(Math.max(0, 1 - (x / cut.half) ** 2)) * Math.min(1, Math.sqrt(under / 9))];
         }
         if (part.name === "sleeve") {
-            const r = part.width / 2 / Math.PI, a = (x / part.width) * 2 * Math.PI, l = -y + (cut.half - joint) / arm.c;
+            const r = part.width / 2 / Math.PI, a = (x / part.width) * 2 * Math.PI, l = -y + (cut.half - joint) / tilt.c;
             const up = r * Math.cos(a) - 1;
-            return [part.side * (joint + arm.c * l + arm.s * up), -7 - arm.s * l + arm.c * up, -part.side * r * Math.sin(a)];
+            return [part.side * (joint + tilt.c * l + tilt.s * up), -7 - tilt.s * l + tilt.c * up, -part.side * r * Math.sin(a)];
         }
         const a = ((v % loop) / (loop - 1)) * 2 * Math.PI;
-        return [-Math.cos(a) * (cut.neck - 0.5), 3 + y - (Math.sin(a) > 0 ? cut.neckFront * Math.sin(a) : 0), Math.sin(a) * 9 - 1];
+        return [-Math.cos(a) * (cut.neck - 0.5), 3 + y - (Math.sin(a) > 0 ? cut.neckFront * Math.sin(a) : 0), Math.sin(a) * 8];
     };
     for (const part of parts) part.points.forEach((p, v) => {
         const k = knot[part.base + v];
@@ -215,7 +197,8 @@ function sew(cut) {
 }
 
 // ---------- cloth ----------
-function fall({ parts, knot, n, at: x }) {
+function fall(cut, { parts, knot, n, at: x }) {
+    const stand = standOf(cut);
     const pairs = new Map(); // edge -> its rest length and the corner on each side
     for (const part of parts) for (const face of part.faces) for (let e = 0; e < 3; e++) {
         const [i, j, o] = [face[e], face[(e + 1) % 3], face[(e + 2) % 3]];
@@ -247,14 +230,23 @@ function fall({ parts, knot, n, at: x }) {
     const friends = new Set(pairs.keys());
 
     const v = new Float64Array(n * 3), p = new Float64Array(n * 3), far = new Float64Array(n);
-    for (let frame = 0; frame < FRAMES; frame++) {
-        const time = frame / 60, arm = armAt(mix(0.2, 0.88, step((time - 0.5) / 1.6)));
-        const calm = time < 0.5 ? 12 : time > FRAMES / 60 - 1.2 ? 7 : 1.6;
+    const triangles = Int32Array.from(parts.flatMap(part => part.faces.flatMap(face => face.map(i => knot[part.base + i]))));
+    const air = new Float64Array(n * 3), keys = [], SEAM = 48; // frames that blend the end into the beginning
+    let calmPose;
+    // A hanger that does not slip: once the tee has landed, its shoulder seams stay where they touch.
+    const front = parts[0], seams = [...front.index.shoulderL, ...front.index.shoulderR].map(i => knot[front.base + i]), held = new Map();
+    for (let frame = 0; frame <= FRAMES + LOOP * 2; frame++) {
+        if (frame === 75) for (const i of seams) if (far[i] < 0.8) held.set(i * 3, x.slice(i * 3, i * 3 + 3));
+        if (frame === FRAMES) calmPose = x.slice();
+        if (frame >= FRAMES + LOOP - SEAM && (frame - FRAMES) % GAIT === 0) keys.push(x.slice());
+        if (frame >= FRAMES) breeze(air, x, n, triangles, ((frame - FRAMES) / LOOP) * 2 * Math.PI, Math.min((frame - FRAMES) / 60, 1));
+        const time = frame / 60;
+        const calm = time < 0.3 ? 12 : frame > FRAMES - 80 && frame < FRAMES ? 7 : 1.6;
         for (let s = 0; s < SUB; s++) {
             const keep = Math.exp(-calm * DT), g = -981 * Math.min(1, 0.2 + time) * DT;
             for (let i = 0; i < n; i++) {
                 const k = i * 3;
-                v[k + 1] += g;
+                v[k] += air[k] * DT; v[k + 1] += g + air[k + 1] * DT; v[k + 2] += air[k + 2] * DT;
                 for (let c = 0; c < 3; c++) { p[k + c] = x[k + c]; x[k + c] += (v[k + c] *= keep) * DT; }
             }
             for (let i = 0; i < E; i++) {
@@ -273,25 +265,73 @@ function fall({ parts, knot, n, at: x }) {
             for (let i = 0; i < n; i++) {
                 const k = i * 3;
                 if (s % 7 && far[i] > 2.5) continue;
-                const d = far[i] = bodyDistance(x[k], x[k + 1], x[k + 2], arm);
+                const d = far[i] = standDistance(x[k], x[k + 1], x[k + 2], stand);
                 if (d > 0.35) continue;
-                const e = 0.01, gx = bodyDistance(x[k] + e, x[k + 1], x[k + 2], arm) - d, gy = bodyDistance(x[k], x[k + 1] + e, x[k + 2], arm) - d, gz = bodyDistance(x[k], x[k + 1], x[k + 2] + e, arm) - d;
+                const e = 0.01, gx = standDistance(x[k] + e, x[k + 1], x[k + 2], stand) - d, gy = standDistance(x[k], x[k + 1] + e, x[k + 2], stand) - d, gz = standDistance(x[k], x[k + 1], x[k + 2] + e, stand) - d;
                 const l = Math.hypot(gx, gy, gz) || 1, push = 0.35 - d;
                 x[k] += gx / l * push; x[k + 1] += gy / l * push; x[k + 2] += gz / l * push;
-                for (let c = 0; c < 3; c++) x[k + c] += (p[k + c] - x[k + c]) * (x[k + 1] > -9 ? 0.3 : 0.12); // friction, more where it hangs
+                for (let c = 0; c < 3; c++) x[k + c] += (p[k + c] - x[k + c]) * 0.35; // friction
             }
             if (s % 2 === 0) apart(x, n, friends);
+            for (const [k, spot] of held) x.set(spot, k);
             for (let k = 0; k < n * 3; k++) { v[k] = (x[k] - p[k]) / DT; if (v[k] > 400) v[k] = 400; else if (v[k] < -400) v[k] = -400; }
         }
     }
-    let speed = 0;
-    for (let k = 0; k < n * 3; k++) speed = Math.max(speed, Math.abs(v[k]));
-    let stretch = 0;
-    for (let i = 0; i < E; i++) stretch += Math.abs(Math.hypot(x[ea[i] * 3] - x[eb[i] * 3], x[ea[i] * 3 + 1] - x[eb[i] * 3 + 1], x[ea[i] * 3 + 2] - x[eb[i] * 3 + 2]) / rest[i] - 1) / E;
-    smooth(x, n, edges);
-    console.log(`  ${n} points, fastest ${speed.toFixed(1)} cm/s at rest, mean stretch ${(stretch * 100).toFixed(2)}%`);
-    return x;
+    const lead = SEAM / GAIT, loop = keys.slice(lead), steps = LOOP / GAIT;
+    for (let i = 1; i <= lead; i++) {
+        const key = loop[steps - lead + i], before = keys[i];
+        for (let k = 0; k < n * 3; k++) key[k] = mix(key[k], before[k], i / lead);
+    }
+    for (const pose of [calmPose, ...loop]) smooth(pose, n, edges);
+    return { rest: calmPose, ...pack(calmPose, loop, n) };
 }
+
+/** Pushes the cloth along its normals, in cm/s2: a slow gust, faster ripples across. `turn` runs once around in a loop. */
+function breeze(air, x, n, triangles, turn, strength) {
+    const normal = new Float64Array(n * 3);
+    for (let i = 0; i < triangles.length; i += 3) {
+        const a = triangles[i] * 3, b = triangles[i + 1] * 3, c = triangles[i + 2] * 3;
+        const ux = x[b] - x[a], uy = x[b + 1] - x[a + 1], uz = x[b + 2] - x[a + 2], wx = x[c] - x[a], wy = x[c + 1] - x[a + 1], wz = x[c + 2] - x[a + 2];
+        const mx = uy * wz - uz * wy, my = uz * wx - ux * wz, mz = ux * wy - uy * wx;
+        for (const k of [a, b, c]) { normal[k] += mx; normal[k + 1] += my; normal[k + 2] += mz; }
+    }
+    for (let i = 0; i < n; i++) {
+        const k = i * 3, l = Math.hypot(normal[k], normal[k + 1], normal[k + 2]) || 1, px = x[k], py = x[k + 1];
+        const wz = 60 * Math.sin(turn) + 60 * Math.sin(2 * turn + px * 0.05 + 1) + 45 * Math.sin(4 * turn + px * 0.1 + py * 0.05), wx = 55 * Math.sin(turn + 1.4) + 40 * Math.sin(3 * turn + py * 0.04);
+        const push = ((wx * normal[k] + wz * normal[k + 2]) / l) * strength;
+        for (let c = 0; c < 3; c++) air[k + c] = (normal[k + c] / l) * push;
+    }
+}
+
+/** The movement as a few shapes and how much of each there is at every step (principal components). */
+function pack(rest, loop, n) {
+    const T = loop.length - 1, moves = loop.slice(0, T).map(key => key.map((v, k) => v - rest[k]));
+    const g = moves.map(a => moves.map(b => a.reduce((sum, v, k) => sum + v * b[k], 0)));
+    const u = g.map((_, i) => g.map((_, j) => +(i === j)));
+    for (let sweep = 0; sweep < 30; sweep++) for (let p = 0; p < T; p++) for (let q = p + 1; q < T; q++) {
+        if (Math.abs(g[p][q]) < 1e-9) continue;
+        const f = (g[q][q] - g[p][p]) / (2 * g[p][q]), t = (Math.sign(f) || 1) / (Math.abs(f) + Math.sqrt(f * f + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+        for (let k = 0; k < T; k++) { const a = g[k][p], b = g[k][q]; g[k][p] = c * a - s * b; g[k][q] = s * a + c * b; }
+        for (let k = 0; k < T; k++) { const a = g[p][k], b = g[q][k]; g[p][k] = c * a - s * b; g[q][k] = s * a + c * b; }
+        for (let k = 0; k < T; k++) { const a = u[k][p], b = u[k][q]; u[k][p] = c * a - s * b; u[k][q] = s * a + c * b; }
+    }
+    const order = g.map((row, i) => [row[i], i]).sort((a, b) => b[0] - a[0]), shapes = [], weights = Array.from({ length: T + 1 }, () => []);
+    for (const [, m] of order.slice(0, MODES)) {
+        const shape = new Float64Array(n * 3);
+        moves.forEach((move, t) => move.forEach((v, k) => (shape[k] += v * u[t][m])));
+        const size = shape.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
+        shapes.push(shape.map(v => v / size)); // -1..1; the weight is in cm
+        weights.forEach((row, t) => row.push(u[t % T][m] * size));
+    }
+    let far = 0, off = 0;
+    moves.forEach((move, t) => move.forEach((v, k) => {
+        far = Math.max(far, Math.abs(v));
+        off = Math.max(off, Math.abs(v - shapes.reduce((sum, shape, m) => sum + shape[k] * weights[t][m], 0)));
+    }));
+    console.log(`  ${n} points, moves up to ${far.toFixed(1)} cm, packed to within ${off.toFixed(2)} cm`);
+    return { shapes, weights };
+}
+
 /** Takes out the grain of the solver, keeps the folds (Taubin). Weighted by the flat pattern, so prints stay straight. */
 function smooth(x, n, edges) {
     const rim = new Uint8Array(n), seams = edges.filter(({ sides: [s, t] }) => s.ends !== t?.ends);
@@ -382,7 +422,7 @@ function openness(faces, x, normal, n) {
     return seen.map((v, i) => (full[i] ? v / full[i] : 1));
 }
 
-function write(cut, { parts, knot, n }, x) {
+function write(cut, { parts, knot, n }, { rest: x, shapes: sway, weights }) {
     const faces = parts.flatMap(part => part.faces.map(face => face.map(v => knot[part.base + v])));
     const normal = normalsOf(faces, x, n), open = openness(faces, x, normal, n);
     let top = -1e9, low = 1e9;
@@ -390,16 +430,17 @@ function write(cut, { parts, knot, n }, x) {
 
     const shapes = {};
     for (const part of parts) {
-        const shape = (shapes[part.name] ??= { position: [], normal: [], uv: [], color: [], index: [] });
+        const shape = (shapes[part.name] ??= { position: [], normal: [], uv: [], color: [], index: [], knots: [] });
         const base = shape.position.length / 3;
         const put = (k, [px, py], lift = 0, turn = 0, along = [0, 0, 0]) => {
             const m = [0, 1, 2].map(c => normal[k * 3 + c]);
-            shape.position.push(...m.map((v, c) => (x[k * 3 + c] + v * lift - (c === 1 ? (top + low) / 2 : 0)) / 100));
+            shape.position.push(...m.map((v, c) => (x[k * 3 + c] + v * lift + (c === 1 ? cut.long / 2 : 0)) / 100));
             const d = m.map((v, c) => v * Math.cos(turn) + along[c] * Math.sin(turn)), l = Math.hypot(...d);
             shape.normal.push(...d.map(v => v / l));
             // The pattern is centred; sleeves and collar only need the scale, for the knit.
             shape.uv.push(...uvOf(px, -py));
             shape.color.push(Math.round(255 * Math.min(1, open[k] ** 0.9 * 1.02)));
+            shape.knots.push(k);
             return shape.position.length / 3 - 1;
         };
         part.points.forEach((p, v) => put(knot[part.base + v], p));
@@ -449,12 +490,22 @@ function write(cut, { parts, knot, n }, x) {
             COLOR_0: add({ bufferView: view(Uint8Array.from(shape.color.flatMap(v => [v, v, v, 255])), 34962), componentType: 5121, normalized: true, count, type: "VEC4" }),
         };
         const indices = add({ bufferView: view(count > 65535 ? Uint32Array.from(shape.index) : Uint16Array.from(shape.index), 34963), componentType: count > 65535 ? 5125 : 5123, count: shape.index.length, type: "SCALAR" });
-        meshes.push({ name, primitives: [{ attributes, indices }] });
+        const targets = sway.map(move => {
+            const data = new Int8Array(count * 4);
+            shape.knots.forEach((k, i) => { for (let c = 0; c < 3; c++) data[i * 4 + c] = Math.round(move[k * 3 + c] * 127); });
+            const ends = [0, 1, 2].map(c => { let min = 127, max = -127; for (let i = 0; i < count; i++) { min = Math.min(min, data[i * 4 + c]); max = Math.max(max, data[i * 4 + c]); } return [min, max]; });
+            return { POSITION: add({ bufferView: view(data, 34962, 4), componentType: 5120, normalized: true, count, type: "VEC3", min: ends.map(e => e[0]), max: ends.map(e => e[1]) }) };
+        });
+        meshes.push({ name, primitives: [{ attributes, indices, targets }], weights: sway.map(() => 0) });
         nodes.push({ name, mesh: meshes.length - 1 });
     }
+    const times = Float32Array.from(weights, (_, i) => (i * GAIT) / 60);
+    const input = accessors.push({ bufferView: view(times), componentType: 5126, count: times.length, type: "SCALAR", min: [0], max: [times.at(-1)] }) - 1;
+    const output = accessors.push({ bufferView: view(Float32Array.from(weights.flat(), v => v / 100)), componentType: 5126, count: times.length * MODES, type: "SCALAR" }) - 1;
+    const animations = [{ name: "breeze", samplers: [{ input, output, interpolation: "LINEAR" }], channels: nodes.map((_, node) => ({ sampler: 0, target: { node, path: "weights" } })) }];
     const json = Buffer.from(JSON.stringify({
         asset: { version: "2.0", generator: "INNOIR scripts/build-tee.mjs" }, extensionsUsed: ["KHR_mesh_quantization"], extensionsRequired: ["KHR_mesh_quantization"],
-        scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes, meshes, accessors, bufferViews: views, buffers: [{ byteLength: offset }],
+        scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes, meshes, animations, accessors, bufferViews: views, buffers: [{ byteLength: offset }],
     }));
     const text = Buffer.concat([json, Buffer.alloc((4 - (json.length % 4)) % 4, " ")]), head = Buffer.alloc(20), mid = Buffer.alloc(8);
     head.write("glTF"); head.writeUInt32LE(2, 4); head.writeUInt32LE(28 + text.length + offset, 8); head.writeUInt32LE(text.length, 12); head.write("JSON", 16);
@@ -469,8 +520,6 @@ for (const cut of CUTS) {
     if (only && cut.id !== only) continue;
     console.log(cut.id);
     seed = 7;
-    broad = cut.half - 17.5;
-    joint = 16.5 + (cut.half - 26) * 0.7;
     const cloth = sew(cut);
-    write(cut, cloth, fall(cloth));
+    write(cut, cloth, fall(cut, cloth));
 }

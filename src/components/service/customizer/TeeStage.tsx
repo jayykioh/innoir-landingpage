@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Component, Suspense, useState, type ReactNode } from "react";
+import { Component, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { T } from "@/components/Market";
 import type { StageProps } from "./TeeScene";
 
@@ -21,10 +21,17 @@ class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
 export default function TeeStage(props: StageProps) {
     // The wheel zooms once the tee has been touched; until then it scrolls the page.
     const [awake, setAwake] = useState(false);
+    const box = useRef<HTMLDivElement>(null);
+    const [seen, setSeen] = useState(false);
+    useEffect(() => {
+        const watch = new IntersectionObserver(([entry]) => setSeen(entry.isIntersecting));
+        watch.observe(box.current!);
+        return () => watch.disconnect();
+    }, []);
     return (
-        <div className="group absolute inset-0" data-lenis-prevent-wheel={awake || undefined}
+        <div ref={box} className="group absolute inset-x-0 -top-16 bottom-0 max-lg:bottom-9" data-lenis-prevent-wheel={awake || undefined}
             onPointerDownCapture={() => setAwake(true)} onPointerLeave={event => { if (event.pointerType === "mouse" && !event.buttons) setAwake(false); }}>
-            <Guard><Suspense><TeeScene {...props} awake={awake} /></Suspense></Guard>
+            <Guard><Suspense><TeeScene {...props} awake={awake} seen={seen} /></Suspense></Guard>
         </div>
     );
 }

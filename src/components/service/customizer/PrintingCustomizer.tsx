@@ -254,21 +254,21 @@ export default function PrintingCustomizer({ addRef }: { addRef?: Ref<(pick: Pic
                     {/* The same light as behind the book, in the colour of the print. */}
                     <div aria-hidden="true" style={{ color: glow }}
                         className="pointer-events-none absolute -inset-x-[8%] -inset-y-[4%] bg-[radial-gradient(closest-side,currentColor_20%,transparent)] opacity-55 transition-[color] duration-1000 motion-reduce:transition-none" />
-                    <div className="relative z-10 flex gap-1" role="group" aria-label={t("Mặt áo")}>
+                    <div className="pointer-events-none relative z-10 flex gap-14 mix-blend-difference *:pointer-events-auto" role="group" aria-label={t("Mặt áo")}>
                         {SIDES.map(key => (
                             <button key={key} type="button" aria-pressed={side === key} onClick={() => show(key)}
                                 className={`${BUTTON} ${side === key ? "text-white underline decoration-2 underline-offset-8" : "text-white/60 hover:text-white"}`}><T text={SIDE_LABEL[key]} /></button>
                         ))}
                     </div>
-                    <div className="relative min-h-0 w-full flex-1 max-lg:aspect-square max-lg:flex-none">
-                        <TeeStage ref={stage} {...shirt} side={side} onSide={setSide} active={current} onSelect={setSelected} onChange={change} label={t(SIDE_LABEL[side])} />
-                        <div className="absolute right-0 bottom-0 flex flex-col">
-                            <button type="button" aria-label={t("Phóng to")} title={t("Phóng to")} onClick={() => stage.current?.zoom(0.75)} className={`${BUTTON} w-11 px-0 text-white/70 hover:text-white`}><Plus size={18} aria-hidden="true" /></button>
-                            <button type="button" aria-label={t("Thu nhỏ")} title={t("Thu nhỏ")} onClick={() => stage.current?.zoom(1 / 0.75)} className={`${BUTTON} w-11 px-0 text-white/70 hover:text-white`}><Minus size={18} aria-hidden="true" /></button>
-                        </div>
+                    {/* The stage lies behind the buttons, so that the pole runs through from top to bottom. */}
+                    <TeeStage ref={stage} {...shirt} side={side} onSide={setSide} active={current} onSelect={setSelected} onChange={change} label={t(SIDE_LABEL[side])} />
+                    <div className="w-full flex-1 max-lg:aspect-square max-lg:flex-none" />
+                    <div className="absolute right-0 bottom-0 flex flex-col mix-blend-difference max-lg:bottom-9">
+                        <button type="button" aria-label={t("Phóng to")} title={t("Phóng to")} onClick={() => stage.current?.zoom(0.75)} className={`${BUTTON} w-11 px-0 text-white/70 hover:text-white`}><Plus size={18} aria-hidden="true" /></button>
+                        <button type="button" aria-label={t("Thu nhỏ")} title={t("Thu nhỏ")} onClick={() => stage.current?.zoom(1 / 0.75)} className={`${BUTTON} w-11 px-0 text-white/70 hover:text-white`}><Minus size={18} aria-hidden="true" /></button>
                     </div>
-                    <p className="relative py-2 text-center text-sm text-white/65"><T text={current ? "Kéo hình để đặt vị trí, kéo áo để xoay" : "Chọn một hình để đặt lên áo"} /></p>
-                    {error && <p role="alert" className="relative pb-2 text-center text-red-300"><T text={error} /></p>}
+                    <p className="pointer-events-none relative py-2 text-center text-sm text-white/65 mix-blend-difference lg:absolute lg:bottom-0 lg:left-12 lg:max-w-52 lg:text-left"><T text={current ? "Kéo hình để đặt vị trí, kéo áo để xoay" : "Chọn một hình để đặt lên áo"} /></p>
+                    {error && <p role="alert" className="relative mb-2 bg-black px-3 py-1 text-center text-red-300"><T text={error} /></p>}
                 </div>
 
                 <div className="flex min-h-0 min-w-0 flex-col max-lg:mt-6">

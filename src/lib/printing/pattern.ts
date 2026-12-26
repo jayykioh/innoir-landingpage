@@ -26,6 +26,22 @@ export const CUTS: Cut[] = [
     { id: "basic", half: 52 / 2, long: 71, drop: 4.5, armhole: 22, neck: 9, neckFront: 9, neckBack: 2, collar: 2.1, sleeve: 23, cuff: 17.5, cap: 9 },
 ];
 
+export type Arm = { from: [number, number]; to: [number, number]; thick: number; /** Height next to depth: 1 is round. */ flat: number };
+
+/** The stand inside the tee, in cm: x from the middle, y up from where the shoulder meets the neck. Arms are given for one side. */
+export function standOf({ half, drop, neck }: Cut): { post: number; arms: Arm[] } {
+    const reach = half - 7, slope = drop / (half - neck);
+    const start: [number, number] = [neck - 1, -1.5 - (neck - 1) * slope], end: [number, number] = [reach, -1.5 - reach * slope];
+    return {
+        post: 2.4,
+        arms: [
+            { from: [0, start[1]], to: start, thick: 0.9, flat: 1 }, // slim behind the collar
+            { from: start, to: end, thick: 1.3, flat: 0.32 },
+            { from: end, to: [reach + 14, end[1] - 17], thick: 1.5, flat: 0.6 },
+        ],
+    };
+}
+
 /** Side of the square texture of one panel, in cm of cloth. */
 export const TEX = 78;
 const TOP = 0.03;
