@@ -132,82 +132,74 @@ export type Print = {
 export type PetDesign = Print & {
     name: string;
     collection: string;
-    /** Side shown large on the left page. Default: front. */
-    lead?: Side;
     variants?: Print[];
-    /** Its spread: a poster on the left, the tee on the right. */
-    look: Look;
 };
 
-export type Look = {
-    /** Paper colours of the poster and of the page with the tee. */
-    poster: string;
-    page: string;
-    /** Type colour on the tee page. */
-    ink: string;
-    /** The tee, cut out. */
-    tee: string;
-    /** Runs the artwork up the page, for wide prints. */
-    upright?: boolean;
-    /** Part of the artwork's height shown on the poster, as fractions; the whole print is in the zoom view. */
-    crop?: { y: number; h: number };
+/** A single artwork the shop prints on a tee. Its name is its code. */
+export type Detail = {
+    name: string;
+    url: string;
+    ground: Ground;
+    /** Paper colours of its spread in the book: the poster, the page with the tee, and the type on that page. */
+    look: { poster: string; page: string; ink: string };
+    /** The file holds a white version above a black one; the white tee gets the black one. */
+    pair?: boolean;
 };
 
 const art = (file: string) => `/printing/catalog/${file}.webp`;
 
-/** The catalogue, in page order. Each design fills one spread. */
+/** Tees sold in the shop. Their prints are offered in the editor, not in the book. */
 export const petDesigns: PetDesign[] = [
-    { id: "PET-001", name: "ADU", collection: "INNOIR", ground: "light", front: art("pet-001-front"), back: art("pet-001-back"), mockup: art("pet-001-mockup"), look: { poster: "#f5f1e8", page: "#e3211a", ink: "#ffffff", tee: "/photo/collections/shop/adu-front.webp", upright: true } },
-    { id: "PET-002", name: "ALL RAPPER", collection: "INNOIR", lead: "back", ground: "dark", front: art("pet-002-front"), back: art("pet-002-back"), mockup: art("pet-002-mockup"), look: { poster: "#38211a", page: "#d8c3a5", ink: "#2a1812", tee: "/photo/collections/shop/all-rapper-back.webp" } },
-    { id: "PET-003", name: "ARACBICIN", collection: "INNOIR", ground: "light", front: art("pet-003-front"), mockup: art("pet-003-mockup"), look: { poster: "#0a59b3", page: "#0a59b3", ink: "#ffffff", tee: art("pet-003-tee"), upright: true, crop: { y: 0.299, h: 0.547 } } },
-    { id: "PET-004", name: "CTRL + ALT", collection: "INNOIR", ground: "light", front: art("pet-004-front"), mockup: art("pet-004-mockup"), look: { poster: "#e9e5da", page: "#141414", ink: "#ff4038", tee: "/photo/collections/shop/ctrl-alt-front.webp" } },
+    { id: "PET-001", name: "ADU", collection: "INNOIR", ground: "light", front: art("pet-001-front"), back: art("pet-001-back"), mockup: art("pet-001-mockup") },
+    { id: "PET-002", name: "ALL RAPPER", collection: "INNOIR", ground: "dark", front: art("pet-002-front"), back: art("pet-002-back"), mockup: art("pet-002-mockup") },
+    { id: "PET-003", name: "ARACBICIN", collection: "INNOIR", ground: "light", front: art("pet-003-front"), mockup: art("pet-003-mockup") },
+    { id: "PET-004", name: "CTRL + ALT", collection: "INNOIR", ground: "light", front: art("pet-004-front"), mockup: art("pet-004-mockup") },
     {
         id: "PET-005", name: "DEVIL", collection: "INNOIR", ground: "dark", front: art("pet-005-front"), mockup: art("pet-005-mockup"),
-        look: { poster: "#0f0d0d", page: "#a80f22", ink: "#ffffff", tee: "/photo/collections/shop/devil-front.webp" },
         variants: [{ id: "PET-005-B", ground: "dark", front: art("pet-005-b-front"), back: art("pet-005-b-back"), mockup: art("pet-005-b-mockup") }],
     },
-    { id: "PET-006", name: "DON'T LOOK BACK IN ANGER", collection: "INNOIR", ground: "dark", front: art("pet-006-front"), back: art("pet-006-back"), mockup: art("pet-006-mockup"), look: { poster: "#101114", page: "#c9d3ea", ink: "#1237b8", tee: "/photo/collections/shop/dont-look-back-front.webp", upright: true } },
-    { id: "PET-007", name: "HAVE FUN INNOIR", collection: "INNOIR", ground: "light", front: art("pet-007-front"), back: art("pet-007-back"), mockup: art("pet-007-mockup"), look: { poster: "#fff3c9", page: "#f4c430", ink: "#0a4bff", tee: art("pet-007-tee"), upright: true } },
-    { id: "PET-008", name: "I LOVE DANANG", collection: "INNOIR", ground: "light", front: art("pet-008-front"), mockup: art("pet-008-mockup"), look: { poster: "#bfe3e0", page: "#0f8b8d", ink: "#ffffff", tee: "/photo/collections/shop/i-love-danang-front.webp" } },
-    { id: "PET-009", name: "I LOVE WOMEN", collection: "INNOIR", ground: "light", front: art("pet-009-front"), back: art("pet-009-back"), mockup: art("pet-009-mockup"), look: { poster: "#f6c5cf", page: "#e8698a", ink: "#2a1015", tee: "/photo/collections/shop/i-love-women-front.webp" } },
-    { id: "PET-010", name: "INNER CHILD", collection: "INNOIR", ground: "dark", front: art("pet-010-front"), mockup: art("pet-010-mockup"), look: { poster: "#6b4fd8", page: "#cfc4ff", ink: "#2b1a75", tee: "/photo/collections/shop/inner-child-front.webp", upright: true } },
-    { id: "PET-011", name: "INNOIR MOTION", collection: "INNOIR", lead: "back", ground: "light", front: art("pet-011-front"), back: art("pet-011-back"), mockup: art("pet-011-mockup"), look: { poster: "#f1efe9", page: "#ff5a14", ink: "#161616", tee: art("pet-011-tee") } },
-    { id: "PET-012", name: "LAMBOIN", collection: "INNOIR", ground: "light", front: art("pet-012-front"), back: art("pet-012-back"), mockup: art("pet-012-mockup"), look: { poster: "#b9c1c6", page: "#5c6b73", ink: "#ffffff", tee: "/photo/collections/shop/lamboin-front.webp" } },
+    { id: "PET-006", name: "DON'T LOOK BACK IN ANGER", collection: "INNOIR", ground: "dark", front: art("pet-006-front"), back: art("pet-006-back"), mockup: art("pet-006-mockup") },
+    { id: "PET-007", name: "HAVE FUN INNOIR", collection: "INNOIR", ground: "light", front: art("pet-007-front"), back: art("pet-007-back"), mockup: art("pet-007-mockup") },
+    { id: "PET-008", name: "I LOVE DANANG", collection: "INNOIR", ground: "light", front: art("pet-008-front"), mockup: art("pet-008-mockup") },
+    { id: "PET-009", name: "I LOVE WOMEN", collection: "INNOIR", ground: "light", front: art("pet-009-front"), back: art("pet-009-back"), mockup: art("pet-009-mockup") },
+    { id: "PET-010", name: "INNER CHILD", collection: "INNOIR", ground: "dark", front: art("pet-010-front"), mockup: art("pet-010-mockup") },
+    { id: "PET-011", name: "INNOIR MOTION", collection: "INNOIR", ground: "light", front: art("pet-011-front"), back: art("pet-011-back"), mockup: art("pet-011-mockup") },
+    { id: "PET-012", name: "LAMBOIN", collection: "INNOIR", ground: "light", front: art("pet-012-front"), back: art("pet-012-back"), mockup: art("pet-012-mockup") },
     {
         id: "PET-013", name: "PORSCHE", collection: "INNOIR", ground: "dark", front: art("pet-013-front"), mockup: art("pet-013-mockup"),
-        look: { poster: "#5a1020", page: "#e3b7a5", ink: "#5a1020", tee: "/photo/collections/shop/porsche-black-front.webp" },
         variants: [{ id: "PET-013-B", ground: "light", front: art("pet-013-b-front"), mockup: art("pet-013-b-mockup") }],
     },
-    { id: "PET-014", name: "SKELETON", collection: "INNOIR", ground: "dark", front: art("pet-014-front"), back: art("pet-014-back"), mockup: art("pet-014-mockup"), look: { poster: "#121212", page: "#22a447", ink: "#08210f", tee: art("pet-014-tee") } },
-    { id: "PET-015", name: "STREET AIM", collection: "INNOIR", ground: "light", front: art("pet-015-front"), mockup: art("pet-015-mockup"), look: { poster: "#dfe0cf", page: "#6f7440", ink: "#ffffff", tee: "/photo/collections/shop/street-aim-front.webp" } },
+    { id: "PET-014", name: "SKELETON", collection: "INNOIR", ground: "dark", front: art("pet-014-front"), back: art("pet-014-back"), mockup: art("pet-014-mockup") },
+    { id: "PET-015", name: "STREET AIM", collection: "INNOIR", ground: "light", front: art("pet-015-front"), mockup: art("pet-015-mockup") },
 ];
 
-export const details: { name: string; url: string; ground: Ground }[] = [
-    { name: "999 INNOIR STUDIO", url: art("999-innoir-studio"), ground: "light" },
-    { name: "APOCALYPSE INNOIR WORLDWIDE", url: art("apocalypse-innoir-worldwide"), ground: "light" },
-    { name: "APOCALYPSE ORANGE", url: art("apocalypse-orange"), ground: "light" },
-    { name: "ASTRO BADGE", url: art("astro-badge"), ground: "light" },
-    { name: "ASTRO FLYING", url: art("astro-flying"), ground: "light" },
-    { name: "ASTRO OUTLINE", url: art("astro-outline"), ground: "dark" },
-    { name: "DREAM", url: art("dream"), ground: "dark" },
-    { name: "FLAME", url: art("flame"), ground: "light" },
-    { name: "I AM ART", url: art("i-am-art"), ground: "light" },
-    { name: "IN FAM NO 2005", url: art("in-fam-no-2005"), ground: "light" },
-    { name: "IN FAM NO 2026", url: art("in-fam-no-2026"), ground: "light" },
-    { name: "INDECISIVE", url: art("indecisive"), ground: "light" },
-    { name: "INNER NOIR ASTRO LOCKUP", url: art("inner-noir-astro-lockup"), ground: "dark" },
-    { name: "INNER NOIR BLACK YELLOW", url: art("inner-noir-black-yellow"), ground: "light" },
-    { name: "INNER NOIR YELLOW OUTLINE", url: art("inner-noir-yellow-outline"), ground: "dark" },
-    { name: "INNOIR CHAIN #0a59b3", url: art("innoir-chain-blue"), ground: "light" },
-    { name: "INNOIR CHAIN COLOR", url: art("innoir-chain-color"), ground: "light" },
-    { name: "INNOIR CHAIN COLOR GREEN", url: art("innoir-chain-color-green"), ground: "light" },
-    { name: "INNOIR COLLAGE", url: art("innoir-collage"), ground: "light" },
-    { name: "INNOIR DA NANG", url: art("innoir-da-nang"), ground: "dark" },
-    { name: "INNOIR FIGHTERS", url: art("innoir-fighters"), ground: "light" },
-    { name: "INNOIR SMALL BLACK", url: art("innoir-small-black"), ground: "light" },
-    { name: "INNOIR WIDE WHITE", url: art("innoir-wide-white"), ground: "dark" },
-    { name: "INNOIR WORLDWIDE BLACK", url: art("innoir-worldwide-black"), ground: "light" },
-    { name: "INNOIR WORLDWIDE WHITE", url: art("innoir-worldwide-white"), ground: "dark" },
+/** The book, in page order. Each artwork fills one spread. */
+export const details: Detail[] = [
+    { name: "999 INNOIR STUDIO", url: art("999-innoir-studio"), ground: "light", look: { poster: "#f4efe2", page: "#2340e0", ink: "#ffffff" } },
+    { name: "APOCALYPSE INNOIR WORLDWIDE", url: art("apocalypse-innoir-worldwide"), ground: "light", look: { poster: "#d9d4ca", page: "#6b6560", ink: "#ffffff" } },
+    { name: "APOCALYPSE ORANGE", url: art("apocalypse-orange"), ground: "light", look: { poster: "#f7e3c4", page: "#ff6a13", ink: "#1a0d05" } },
+    { name: "ASTRO BADGE", url: art("astro-badge"), ground: "light", look: { poster: "#ffd9d2", page: "#e01b24", ink: "#ffffff" } },
+    { name: "ASTRO FLYING", url: art("astro-flying"), ground: "light", look: { poster: "#a9d8f0", page: "#1c7fc4", ink: "#ffffff" } },
+    { name: "ASTRO OUTLINE", url: art("astro-outline"), ground: "dark", look: { poster: "#1b1b1b", page: "#f5c518", ink: "#161616" } },
+    { name: "DREAM", url: art("dream"), ground: "dark", look: { poster: "#3a2a6b", page: "#b9a7ec", ink: "#241650" } },
+    { name: "FLAME", url: art("flame"), ground: "light", look: { poster: "#f2b705", page: "#c81d11", ink: "#ffd23f" } },
+    { name: "I AM ART", url: art("i-am-art"), ground: "light", look: { poster: "#e9b8c6", page: "#b03a63", ink: "#ffffff" } },
+    { name: "IN FAM NO 2005", url: art("in-fam-no-2005"), ground: "light", pair: true, look: { poster: "#8f9a6b", page: "#4e5a34", ink: "#f1eedc" } },
+    { name: "IN FAM NO 2026", url: art("in-fam-no-2026"), ground: "light", pair: true, look: { poster: "#b08d57", page: "#7a5a2c", ink: "#fff5df" } },
+    { name: "INDECISIVE", url: art("indecisive"), ground: "light", look: { poster: "#d7e5dc", page: "#1f6b4a", ink: "#ffffff" } },
+    { name: "INNER NOIR ASTRO LOCKUP", url: art("inner-noir-astro-lockup"), ground: "dark", look: { poster: "#0e2a47", page: "#6ea8d8", ink: "#0e2a47" } },
+    { name: "INNER NOIR BLACK YELLOW", url: art("inner-noir-black-yellow"), ground: "light", look: { poster: "#e8dcc0", page: "#7b1e2b", ink: "#f7c52b" } },
+    { name: "INNER NOIR YELLOW OUTLINE", url: art("inner-noir-yellow-outline"), ground: "dark", look: { poster: "#123524", page: "#cfd9b8", ink: "#123524" } },
+    { name: "INNOIR CHAIN BLUE", url: art("innoir-chain-blue"), ground: "light", look: { poster: "#dfe9f7", page: "#0a59b3", ink: "#ffffff" } },
+    { name: "INNOIR CHAIN COLOR", url: art("innoir-chain-color"), ground: "light", look: { poster: "#efe6d5", page: "#3f6f7d", ink: "#ffffff" } },
+    { name: "INNOIR CHAIN COLOR GREEN", url: art("innoir-chain-color-green"), ground: "light", look: { poster: "#d5ecd9", page: "#12804a", ink: "#ffffff" } },
+    { name: "INNOIR COLLAGE", url: art("innoir-collage"), ground: "light", look: { poster: "#c9b79c", page: "#b5892b", ink: "#1a1208" } },
+    { name: "INNOIR DA NANG", url: art("innoir-da-nang"), ground: "dark", look: { poster: "#160808", page: "#f0b9a8", ink: "#7a0d12" } },
+    { name: "INNOIR FIGHTERS", url: art("innoir-fighters"), ground: "light", look: { poster: "#ffe08a", page: "#c8102e", ink: "#ffd400" } },
+    { name: "INNOIR SMALL BLACK", url: art("innoir-small-black"), ground: "light", look: { poster: "#e4e4e2", page: "#8c8f94", ink: "#111111" } },
+    { name: "INNOIR WIDE WHITE", url: art("innoir-wide-white"), ground: "dark", look: { poster: "#2f3e9e", page: "#b8c0ee", ink: "#1d2870" } },
+    { name: "INNOIR WORLDWIDE BLACK", url: art("innoir-worldwide-black"), ground: "light", look: { poster: "#cdb4e6", page: "#6d3fa0", ink: "#ffffff" } },
+    { name: "INNOIR WORLDWIDE WHITE", url: art("innoir-worldwide-white"), ground: "dark", look: { poster: "#5c0f1c", page: "#e7b6bd", ink: "#5c0f1c" } },
 ];
 
 /** Small preview of a catalogue picture. */
@@ -223,4 +215,6 @@ export function findPrint(id: string): (Print & { name: string }) | undefined {
         const print = [design, ...(design.variants ?? [])].find(item => item.id === id);
         if (print) return { ...print, name: design.name };
     }
+    const detail = details.find(item => item.name === id);
+    if (detail) return { id, name: id, ground: detail.ground, front: detail.url };
 }

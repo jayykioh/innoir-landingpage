@@ -64,13 +64,14 @@ test("every catalogue picture exists and every code is unique", () => {
             assert.ok(existsSync(`public${thumb(src)}`), thumb(src));
         }
     }
-    for (const { look } of petDesigns) assert.ok(existsSync(`public${look.tee}`), look.tee);
     assert.equal(findPrint("nope"), undefined);
 });
 
-test("the editor offers standalone artwork with a thumbnail", () => {
+test("every artwork in the book has a thumbnail and can be picked by name", () => {
     assert.ok(details.length);
-    for (const { url } of details) {
+    assert.equal(new Set(details.map(item => item.name)).size, details.length);
+    for (const { name, url } of details) {
+        assert.equal(findPrint(name).front, url);
         assert.doesNotMatch(url, /mockup/);
         assert.ok(existsSync("public" + url) && existsSync("public" + thumb(url)), url);
     }

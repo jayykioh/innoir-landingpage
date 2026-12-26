@@ -1,15 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
-import { useLenis } from "lenis/react";
-import { ChevronLeft, ChevronRight, Contrast, LayoutGrid, Maximize, Minimize, X } from "lucide-react";
+import { ArrowLeftToLine, ChevronLeft, ChevronRight, Contrast, LayoutGrid, Maximize, Minimize, X } from "lucide-react";
 import { useMarket } from "@/components/Market";
-import { findPrint, petDesigns, thumb, type Ground, type PetDesign, type Pick, type PickSide } from "@/data/printing";
+import { details, findPrint, thumb, type Detail, type Ground, type Pick } from "@/data/printing";
 import { buildOpenings, buildPages, openingOf, pageOfDesign } from "@/lib/printing/book";
 import type BookScene from "./BookScene";
 import { loadFonts, PageStore, RATIO, type Action, type Hotspot } from "./pageArt";
 
-const PAGES = buildPages(petDesigns.length);
+const PAGES = buildPages(details.length);
 const TOTAL = PAGES.length;
 /** Room above and below the book that a turning or tilted page may rise into. */
 const HEADROOM = 56;
@@ -20,10 +19,7 @@ const MEMORY = "innoir-catalogue";
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
 const ICON = `grid size-11 cursor-pointer place-items-center text-white/70 transition-colors hover:text-white ${FOCUS}`;
 const BUTTON = `inline-flex min-h-12 cursor-pointer items-center justify-center gap-3 px-5 text-sm font-bold uppercase tracking-wide transition-colors ${FOCUS}`;
-const CHIP = "relative flex min-h-11 cursor-pointer items-center border border-white/25 px-4 text-sm text-white transition-colors hover:border-white has-checked:border-white has-checked:bg-white has-checked:text-black has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-white";
-const RADIO = "absolute inset-0 cursor-pointer opacity-0";
 const GROUND: Record<Ground, string> = { light: "bg-[#f2eee4]", dark: "bg-[#101010]" };
-const SIDE_LABEL: Record<PickSide, string> = { front: "Mặt trước", back: "Mặt sau", both: "Cả hai mặt" };
 
 type Memory = { page: number; pick: Pick | null };
 let memory: Memory | null = null;
@@ -34,7 +30,7 @@ function recall(): Memory {
     try {
         const saved = JSON.parse(sessionStorage.getItem(MEMORY) ?? "null");
         if (Number.isInteger(saved?.page) && saved.page >= 0 && saved.page < TOTAL) memory.page = saved.page;
-        if (findPrint(saved?.pick?.id) && saved.pick.side in SIDE_LABEL) memory.pick = saved.pick;
+        if (details.some(item => item.name === saved?.pick?.id)) memory.pick = { id: saved.pick.id, side: "front" };
     } catch { /* Storage may be blocked in private browsing. */ }
     return memory;
 }
@@ -43,19 +39,12 @@ function remember(patch: Partial<Memory>) {
     try { sessionStorage.setItem(MEMORY, JSON.stringify(memory)); } catch { /* Kept in memory. */ }
 }
 
-type Props = {
-    /** The book lies on the page itself instead of filling the screen. */
-    inline?: boolean;
-    onClose?: () => void;
-    onContinue: (pick: Pick | null) => void;
-};
+type Props = { onContinue: (pick: Pick | null) => void };
 type Zoom = { src: string; ground: Ground; label: string };
 type Placed = Hotspot & { css: { left: number; top: number; width: number; height: number } };
 
-export default function Catalogue({ inline = false, onClose, onContinue }: Props) {
+export default function Catalogue({ onContinue }: Props) {
     const { t, market } = useMarket();
-    const lenis = useLenis();
-    const dialog = useRef<HTMLDialogElement>(null);
     const shell = useRef<HTMLDivElement>(null);
     const stage = useRef<HTMLDivElement>(null);
     const mount = useRef<HTMLDivElement>(null);
@@ -75,18 +64,7 @@ export default function Catalogue({ inline = false, onClose, onContinue }: Props
     const [full, setFull] = useState(false);
 
     useEffect(() => {
-        const element = dialog.current;
-        if (!element) return;
-        element.showModal();
-        lenis?.stop(); // the page must not scroll behind the book
-        return () => {
-            element.close();
-            lenis?.start();
-        };
-    }, [lenis]);
-
-    useEffect(() => {
-        const watch = new ResizeObserver(([{ contentRect: { width, height } }]) => setSingle(inline ? width < INLINE_SPREAD : width < 700 || width / height < 1.1));
+        const watch = new ResizeObserver(([{ contentRect: { width, height } }]) => setSingle(document.fullscreenElement ? width / height < 1.1 : width < INLINE_SPREAD));
         watch.observe(stage.current!);
         const sync = () => setFull(Boolean(document.fullscreenElement));
         document.addEventListener("fullscreenchange", sync);
@@ -94,8 +72,7 @@ export default function Catalogue({ inline = false, onClose, onContinue }: Props
             watch.disconnect();
             document.removeEventListener("fullscreenchange", sync);
         };
-    }, [inline]);
-
+    }, []);
 
     const locale = market.locale;
     const translate = useRef(t);
@@ -117,7 +94,7 @@ export default function Catalogue({ inline = false, onClose, onContinue }: Props
         (async () => {
             const [module] = await Promise.all([
                 plain ? null : import("./BookScene").catch(() => null),
-                loadFonts(`${petDesigns.map(item => item.name).join("")}${translate.current("Chưa thấy mẫu hợp với bạn?")}${translate.current("Mang thiết kế của bạn tới, tụi mình in giúp.")}LOOKBOOK VOL. 01`),
+                loadFonts(`${details.map(item => item.name).join("")}${translate.current("Chưa thấy mẫu hợp với bạn?")}${translate.current("Mang thiết kế của bạn tới, tụi mình in giúp.")} 0123456789`),
             ]);
             if (cancelled) return;
 
@@ -228,7 +205,7 @@ export default function Catalogue({ inline = false, onClose, onContinue }: Props
             clean();
             setSpots([]);
         };
-    }, [single, plain, locale]);
+    }, [single, plain, locale, full]); // full screen: drawn again at its own size, so it stays sharp
 
     const choose = useCallback((next: Pick | null) => {
         setPick(next);
@@ -247,9 +224,9 @@ export default function Catalogue({ inline = false, onClose, onContinue }: Props
         if (action.type === "own") onContinue(null);
     };
 
-    const isPicked = (design: PetDesign) => [design, ...(design.variants ?? [])].some(print => print.id === pick?.id);
-    const select = (design: PetDesign) => {
-        if (!isPicked(design)) choose({ id: design.id, side: design.back ? "both" : "front" });
+    const isPicked = (design: Detail) => design.name === pick?.id;
+    const select = (design: Detail) => {
+        choose({ id: design.name, side: "front" });
         setSheet(true);
     };
 
@@ -265,7 +242,6 @@ export default function Catalogue({ inline = false, onClose, onContinue }: Props
         if (zoom) setZoom(null);
         else if (contents) setContents(false);
         else if (sheet) setSheet(false);
-        else onClose?.();
     };
 
     const keys = (event: KeyboardEvent) => {
@@ -277,6 +253,7 @@ export default function Catalogue({ inline = false, onClose, onContinue }: Props
         if (zoom || contents || (event.target as HTMLElement).matches("input")) return;
         if (event.key === "ArrowRight") book.current?.step(1);
         if (event.key === "ArrowLeft") book.current?.step(-1);
+        if (event.key === "Home") { event.preventDefault(); jump(0); }
     };
 
     const scene = () => book.current?.scene;
@@ -316,34 +293,40 @@ export default function Catalogue({ inline = false, onClose, onContinue }: Props
 
     const first = page === 0, last = page === TOTAL - 1;
     const current = PAGES[page];
-    const shown = "design" in current ? petDesigns[current.design] : null;
+    const shown = "design" in current ? details[current.design] : null;
 
     const arrow = (by: 1 | -1) => (
         <button type="button" onClick={() => book.current?.step(by)} disabled={by < 0 ? first : last} aria-label={t(by < 0 ? "Trang trước" : "Trang tiếp theo")}
-            className={`absolute top-1/2 z-10 grid size-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-black/55 text-white/80 transition-colors hover:bg-white hover:text-black disabled:pointer-events-none disabled:opacity-0 ${by < 0 ? "left-0 max-sm:-left-3" : "right-0 max-sm:-right-3"} ${inline ? "" : "sm:mx-4"} ${FOCUS}`}>
+            className={`absolute top-1/2 z-10 grid size-11 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-black/55 text-white/80 transition-colors hover:bg-white hover:text-black disabled:pointer-events-none disabled:opacity-0 ${by < 0 ? "left-0 max-sm:-left-3" : "right-0 max-sm:-right-3"} ${full ? "sm:mx-4" : ""} ${FOCUS}`}>
             {by < 0 ? <ChevronLeft size={26} strokeWidth={1.5} aria-hidden="true" /> : <ChevronRight size={26} strokeWidth={1.5} aria-hidden="true" />}
         </button>
     );
 
-    const label = `INNOIR Print Archive, ${t("catalogue hình in PET")}`;
-    const content = (
-        <div ref={shell} className={`relative grid size-full ${inline ? "" : "grid-rows-[auto_minmax(0,1fr)] pb-6 max-sm:px-3 bg-[#161616] motion-safe:animate-[catalogue-in_0.5s_ease-out]"}`}>
-            {!inline && (
-                <div className="z-10 flex h-14 items-center justify-between pr-1 pl-4 md:pr-4 md:pl-6">
-                    <p className="font-mono text-xs tracking-widest text-white/80 uppercase">INNOIR® / Print Archive</p>
-                    <div className="flex">
-                        <button type="button" onClick={() => setContents(true)} aria-label={t("Mục lục")} title={t("Mục lục")} className={ICON}><LayoutGrid size={20} strokeWidth={1.5} aria-hidden="true" /></button>
-                        {typeof document !== "undefined" && document.fullscreenEnabled && (
-                            <button type="button" onClick={toggleFull} aria-label={t(full ? "Thoát toàn màn hình" : "Toàn màn hình")} title={t(full ? "Thoát toàn màn hình" : "Toàn màn hình")} className={ICON}>
-                                {full ? <Minimize size={20} strokeWidth={1.5} aria-hidden="true" /> : <Maximize size={20} strokeWidth={1.5} aria-hidden="true" />}
-                            </button>
-                        )}
-                        <button type="button" onClick={onClose} aria-label={t("Đóng catalogue")} title={t("Đóng catalogue")} className={ICON}><X size={24} strokeWidth={1.5} aria-hidden="true" /></button>
-                    </div>
-                </div>
-            )}
+    const tool = (Icon: typeof X, text: string, run: () => void) => (
+        <button type="button" onClick={run} aria-label={t(text)} title={t(text)} className={`pointer-events-auto inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-2 px-2 text-sm text-white/75 transition-colors hover:text-white ${FOCUS}`}>
+            <Icon size={18} strokeWidth={1.5} aria-hidden="true" /><span className="hidden @min-[720px]:inline">{t(text)}</span>
+        </button>
+    );
+    const cta = `${BUTTON} absolute left-1/2 z-10 max-w-full -translate-x-1/2 bg-white whitespace-nowrap text-black hover:bg-zinc-300 ${full ? "bottom-6" : "bottom-0 translate-y-[calc(100%+0.25rem)] sm:translate-y-1/2"}`;
 
-            <div ref={stage} className={`relative select-none ${inline ? "touch-pan-y" : "touch-none"}`} {...pointer}>
+    return (
+        <section ref={shell} aria-label={`INNOIR Print Archive, ${t("catalogue hình in PET")}`} onKeyDown={keys} className={`grid ${full ? "relative size-full bg-black px-4 pt-20 pb-24" : "absolute inset-0"}`}>
+            {/* The room takes the colour of the open page. */}
+            <div aria-hidden="true" style={{ color: shown?.look.page ?? "#6d6a62" }}
+                className="pointer-events-none absolute -inset-x-[16%] -inset-y-[14%] bg-[radial-gradient(closest-side,currentColor_35%,transparent)] opacity-50 transition-[color] duration-1000 motion-reduce:transition-none" />
+
+            <div className={`pointer-events-none absolute inset-x-0 z-10 flex items-center justify-between ${full ? "top-4 px-4" : "top-0 @max-[520px]:-top-24"}`}>
+                <p className="text-sm text-white/75 tabular-nums">
+                    {shown && "design" in current ? <><b className="text-white">{current.design + 1}</b> / {details.length}</> : first ? t("Kéo để lật, giữ để xoay") : null}
+                </p>
+                <div className="flex">
+                    {!first && !last && tool(ArrowLeftToLine, "Trang đầu", () => jump(0))}
+                    {tool(LayoutGrid, "Tất cả mẫu", () => setContents(true))}
+                    {document.fullscreenEnabled && tool(full ? Minimize : Maximize, full ? "Thoát toàn màn hình" : "Toàn màn hình", toggleFull)}
+                </div>
+            </div>
+
+            <div ref={stage} className={`relative select-none ${full ? "touch-none" : "touch-pan-y"}`} {...pointer}>
                 <div ref={mount} aria-hidden="true" className={`absolute inset-0 transition-opacity duration-500 ${ready ? "opacity-100" : "opacity-0"}`} />
                 {!ready && <p role="status" className="absolute inset-0 grid place-items-center font-mono text-xs tracking-widest text-white/60 uppercase">{t("Đang mở sách")}</p>}
                 {spots.map((spot, i) => (
@@ -355,31 +338,33 @@ export default function Catalogue({ inline = false, onClose, onContinue }: Props
             {arrow(-1)}
             {arrow(1)}
             <p aria-live="polite" className="sr-only">
-                {shown ? `${shown.id} ${shown.name}` : t(first ? "Bìa" : last ? "Bìa sau" : "Tự thiết kế áo")}
+                {shown ? shown.name : t(first ? "Bìa" : last ? "Bìa sau" : "Tự thiết kế áo")}
             </p>
 
             {/* Under the book rather than printed in it: the pages stay clean and the button never tilts. */}
-            {shown && (
-                <button type="button" onClick={() => select(shown)} className={`${BUTTON} absolute bottom-0 left-1/2 z-10 max-w-full -translate-x-1/2 bg-white whitespace-nowrap text-black hover:bg-zinc-300 ${inline ? "translate-y-[calc(100%+0.25rem)] sm:translate-y-1/2" : "mb-2"}`}>
+            {shown && !contents && (
+                <button type="button" onClick={() => select(shown)} className={cta}>
                     {t(isPicked(shown) ? "Đã chọn" : "Chọn mẫu này")} <span aria-hidden="true">{isPicked(shown) ? "✓" : "→"}</span>
                 </button>
             )}
+            {first && !contents && <button type="button" onClick={() => book.current?.step(1)} className={cta}>{t("Lật xem mẫu")} <span aria-hidden="true">→</span></button>}
+            {last && !contents && <button type="button" onClick={() => jump(0)} className={cta}>{t("Xem lại từ đầu")} <span aria-hidden="true">↺</span></button>}
 
-            {sheet && pick && <Choice pick={pick} onPick={choose} onClose={() => setSheet(false)} onContinue={() => { setSheet(false); onContinue(pick); }} />}
+            {sheet && pick && <Choice pick={pick} onRemove={() => { choose(null); setSheet(false); }} onClose={() => setSheet(false)} onContinue={() => { setSheet(false); onContinue(pick); }} />}
 
             {contents && (
-                <div role="dialog" aria-label={t("Mục lục")} data-lenis-prevent className="absolute inset-0 z-30 overflow-y-auto overscroll-contain bg-[#0b0b0b]">
+                <div role="dialog" aria-label={t("Tất cả mẫu")} data-lenis-prevent className="absolute inset-0 z-30 overflow-y-auto overscroll-contain bg-[#0b0b0b]">
                     <div className="sticky top-0 z-10 flex h-14 items-center justify-between bg-[#0b0b0b] pr-1 pl-4 md:pr-4 md:pl-6">
-                        <p className="font-mono text-xs tracking-widest uppercase">{t("Mục lục")}</p>
+                        <p className="font-mono text-xs tracking-widest uppercase">{t("Tất cả mẫu")}</p>
                         <button type="button" autoFocus onClick={() => setContents(false)} aria-label={t("Đóng mục lục")} className={ICON}><X size={24} strokeWidth={1.5} aria-hidden="true" /></button>
                     </div>
                     <ol className="grid grid-cols-2 gap-x-3 gap-y-2 px-4 pb-10 sm:grid-cols-3 md:px-6 lg:grid-cols-5">
-                        {petDesigns.map((item, i) => (
-                            <li key={item.id}>
+                        {details.map((item, i) => (
+                            <li key={item.name}>
                                 <button type="button" onClick={() => jump(pageOfDesign(i))} className={`group block w-full cursor-pointer text-left ${FOCUS}`}>
                                     <span className={`relative block aspect-[4/3] ${GROUND[item.ground]} ${item.ground === "dark" ? "border border-white/10" : ""}`}>
                                         {/* eslint-disable-next-line @next/next/no-img-element -- already a small preview */}
-                                        <img src={thumb(item[item.lead ?? "front"] ?? item.front)} alt="" loading="lazy" className="absolute inset-0 size-full object-contain p-5 transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none" />
+                                        <img src={thumb(item.url)} alt="" loading="lazy" className="absolute inset-0 size-full object-contain p-5 transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none" />
                                     </span>
                                     <span className="flex gap-3 py-3 text-sm leading-tight font-bold"><span className="font-mono font-normal text-white/60">{String(i + 1).padStart(2, "0")}</span>{item.name}</span>
                                 </button>
@@ -390,31 +375,13 @@ export default function Catalogue({ inline = false, onClose, onContinue }: Props
             )}
 
             {zoom && <ZoomView key={zoom.src} zoom={zoom} onClose={() => setZoom(null)} />}
-        </div>
-    );
-
-    if (inline) return <section aria-label={label} onKeyDown={keys} className="absolute inset-0">{content}</section>;
-
-    return (
-        <dialog
-            ref={dialog}
-            onCancel={event => { event.preventDefault(); back(); }}
-            onClose={() => { if (!dialog.current?.open) onClose?.(); }}
-            onKeyDown={keys}
-            aria-label={label}
-            className="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-transparent p-0 text-white backdrop:bg-black"
-        >
-            {content}
-        </dialog>
+        </section>
     );
 }
 
-function Choice({ pick, onPick, onClose, onContinue }: { pick: Pick; onPick: (pick: Pick | null) => void; onClose: () => void; onContinue: () => void }) {
+function Choice({ pick, onRemove, onClose, onContinue }: { pick: Pick; onRemove: () => void; onClose: () => void; onContinue: () => void }) {
     const { t } = useMarket();
     const print = findPrint(pick.id)!;
-    const versions = petDesigns.filter(item => [item, ...(item.variants ?? [])].some(version => version.id === pick.id)).flatMap(item => [item, ...(item.variants ?? [])]);
-    const sides: PickSide[] = print.back ? ["both", "front", "back"] : ["front"];
-    const faces = (["front", "back"] as const).filter(side => print[side] && (pick.side === side || pick.side === "both"));
 
     return (
         <section aria-label={t("Mẫu đã chọn")} className="absolute inset-x-0 bottom-0 z-20 max-h-full overflow-y-auto border-t border-white/20 bg-[#0b0b0b] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-24px_60px_#0009] motion-safe:animate-[catalogue-sheet_0.35s_cubic-bezier(0.2,0.8,0.2,1)] md:inset-x-auto md:right-6 md:bottom-6 md:w-[26rem] md:border md:p-5">
@@ -422,47 +389,16 @@ function Choice({ pick, onPick, onClose, onContinue }: { pick: Pick; onPick: (pi
                 <div>
                     <p role="status" className="font-mono text-xs tracking-widest text-white/70 uppercase">✓ {t("Đã chọn")}</p>
                     <h2 className="mt-1 font-sans! text-lg leading-snug font-extrabold! tracking-normal!">{print.name}</h2>
-                    <p className="font-mono text-sm text-white/70">{print.id}</p>
                 </div>
                 <button type="button" autoFocus onClick={onClose} aria-label={t("Thu gọn")} className={`${ICON} -mt-2 -mr-2 shrink-0`}><X size={22} strokeWidth={1.5} aria-hidden="true" /></button>
             </div>
-            <div className="mt-3 flex gap-2">
-                {faces.map(side => (
-                    <span key={side} className={`grid h-24 flex-1 place-items-center border border-white/10 p-3 md:h-32 ${GROUND[print.ground]}`}>
-                        {/* eslint-disable-next-line @next/next/no-img-element -- already a small preview */}
-                        <img src={thumb(print[side]!)} alt={t(SIDE_LABEL[side])} className="max-h-18 max-w-full object-contain md:max-h-26" />
-                    </span>
-                ))}
+            <div className={`mt-3 grid h-24 place-items-center border border-white/10 p-3 md:h-32 ${GROUND[print.ground]}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- already a small preview */}
+                <img src={thumb(print.front)} alt="" className="max-h-18 max-w-full object-contain md:max-h-26" />
             </div>
-            {versions.length > 1 && (
-                <fieldset className="mt-4">
-                    <legend className="text-sm text-white/70">{t("Phiên bản")}</legend>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                        {versions.map(version => (
-                            <label key={version.id} className={CHIP}>
-                                <input type="radio" name="catalogue-version" className={RADIO} checked={pick.id === version.id} onChange={() => onPick({ id: version.id, side: version.back ? "both" : "front" })} />
-                                {version.id}
-                            </label>
-                        ))}
-                    </div>
-                </fieldset>
-            )}
-            {sides.length > 1 && (
-                <fieldset className="mt-4">
-                    <legend className="text-sm text-white/70">{t("Mặt in")}</legend>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                        {sides.map(side => (
-                            <label key={side} className={CHIP}>
-                                <input type="radio" name="catalogue-side" className={RADIO} checked={pick.side === side} onChange={() => onPick({ ...pick, side })} />
-                                {t(SIDE_LABEL[side])}
-                            </label>
-                        ))}
-                    </div>
-                </fieldset>
-            )}
             <button type="button" onClick={onContinue} className={`${BUTTON} mt-4 w-full bg-white text-black hover:bg-zinc-300`}>{t("Tiếp tục thiết kế áo")}</button>
             <div className="mt-2 flex items-center justify-between gap-4 text-sm">
-                <button type="button" onClick={() => { onPick(null); onClose(); }} className={`min-h-11 cursor-pointer text-white/70 underline underline-offset-4 hover:text-white ${FOCUS}`}>{t("Bỏ chọn")}</button>
+                <button type="button" onClick={onRemove} className={`min-h-11 cursor-pointer text-white/70 underline underline-offset-4 hover:text-white ${FOCUS}`}>{t("Bỏ chọn")}</button>
             </div>
         </section>
     );

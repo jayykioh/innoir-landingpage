@@ -13,7 +13,7 @@ const FOV = 26;
 const TILT = 0.17;
 const LEAN = 0.56; // a closed book stands turned, showing its paper edge
 const TAP = 8; // px a press may wander and still be a tap
-const HOLD = 260; // ms of holding still before a press turns the book instead of a page
+const HOLD = 450; // ms of holding still before a press turns the book instead of a page
 const YAW = 0.95; // furthest the hand can turn the book, in radians
 const PITCH = 0.6;
 const PEEKS = 3; // times the closed book lifts its own cover before it gives up
@@ -157,10 +157,10 @@ export default class BookScene {
     private textures = new Map<number, THREE.CanvasTexture>();
     private bump = clothBump();
     private shadow: THREE.Mesh;
-    private leftPage: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
-    private rightPage: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
-    private sheetFront: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
-    private sheetBack: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
+    private leftPage: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhongMaterial>;
+    private rightPage: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhongMaterial>;
+    private sheetFront: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhongMaterial>;
+    private sheetBack: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhongMaterial>;
     private papers = { left: new Paper(true), right: new Paper(false), front: new Paper(false), back: new Paper(true) };
     private boards: Record<"left" | "right" | "spine", THREE.Mesh>;
     private blocks: Record<"left" | "right", THREE.Mesh>;
@@ -176,7 +176,6 @@ export default class BookScene {
     private peeking = 0;
     private view = { yaw: 0, pitch: 0 };
     private held = { yaw: 0, pitch: 0 }; // where the hand left the book
-    private lean = { yaw: 0, pitch: 0 }; // how far it follows the pointer
     private pullTo = 0;
     private time = 0;
     private size = { w: 1, h: 1, top: 0 };
@@ -203,7 +202,7 @@ export default class BookScene {
         this.stand.add(this.book);
 
         const page = (paper: Paper, side: THREE.Side) => {
-            const mesh = new THREE.Mesh(paper.geometry, new THREE.MeshLambertMaterial({ side }));
+            const mesh = new THREE.Mesh(paper.geometry, new THREE.MeshPhongMaterial({ side, specular: "#000000", shininess: 14 }));
             mesh.castShadow = mesh.receiveShadow = true;
             this.book.add(mesh);
             return mesh;
@@ -284,7 +283,7 @@ export default class BookScene {
         this.wake();
     }
 
-    private dress(mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>, page: number | null) {
+    private dress(mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhongMaterial>, page: number | null) {
         mesh.visible = page !== null || mesh === this.sheetBack;
         const cover = page !== null && (page === 0 || page === this.o.openings[this.last].right || (!this.o.single && page === this.o.openings[this.last].left));
         const map = page === null ? null : this.texture(page);
@@ -293,6 +292,9 @@ export default class BookScene {
         material.map = map;
         material.bumpMap = cover ? this.bump : null;
         material.bumpScale = 0.4;
+        // What is printed on the cloth is varnished: it catches the light when the book is turned. Paper stays matt.
+        material.specularMap = cover ? map : null;
+        material.specular.set(cover ? "#ffffff" : "#000000");
         // On a phone the back of a turning sheet is plain paper.
         material.color.set(map ? "#ffffff" : this.turn?.rigid ? COVER : "#eee9dd");
     }
@@ -445,8 +447,10 @@ export default class BookScene {
             } else {
                 // A light spring: thrown harder, it lands sooner; let go gently, it drifts over.
                 const stiff = turn.rigid ? 17 : 24, damp = turn.rigid ? 6.4 : 7.4;
-                turn.v += ((turn.target - turn.p) * stiff - turn.v * damp) * dt;
-                turn.p += turn.v * dt;
+                // On a longer way the sheets in between go by faster.
+                const pace = this.goal !== null && Math.abs(this.goal - this.at) > 1 ? dt * 2 : dt;
+                turn.v += ((turn.target - turn.p) * stiff - turn.v * damp) * pace;
+                turn.p += turn.v * pace;
             }
             // The held edge runs ahead of the spine; past the middle the air holds it back.
             const side = this.press && turn.target === null ? this.press.from : heading;
@@ -469,7 +473,7 @@ export default class BookScene {
         }
         const follow = 1 - Math.exp(-dt * (this.press?.orbit ? 18 : 6));
         for (const axis of ["yaw", "pitch"] as const) {
-            const left = this.held[axis] + this.lean[axis] - this.view[axis];
+            const left = this.held[axis] - this.view[axis];
             this.view[axis] += Math.abs(left) < 0.0005 ? left : left * follow;
             if (Math.abs(left) >= 0.0005) moving = true;
         }
@@ -574,7 +578,6 @@ export default class BookScene {
         this.press.moved = true;
         // Continue from what is on screen, so picking the book up does not make it jump.
         this.held = { ...this.view };
-        this.lean = { yaw: 0, pitch: 0 };
         this.press.orbit = { x, y, ...this.held };
         if (this.turn?.peelTo) this.turn.peelTo = 0;
         this.canvas.style.cursor = "move";
@@ -678,12 +681,6 @@ export default class BookScene {
 
     private hover(event: PointerEvent) {
         if (this.o.reduced) return;
-        const box = this.canvas.getBoundingClientRect();
-        this.lean = {
-            yaw: ((event.clientX - box.left) / box.width - 0.5) * 0.5,
-            pitch: ((event.clientY - box.top) / box.height - 0.5) * 0.32,
-        };
-        this.wake();
         const { x, y } = this.locate(event);
         const side = x > 0 ? 1 : -1;
         const near = Math.abs(x) > 0.9 && Math.abs(x) < 1.04 && (y < 0.08 || y > 0.92) && y > -0.03 && y < 1.03;
@@ -711,7 +708,6 @@ export default class BookScene {
         clearTimeout(this.hold);
         this.press = null;
         this.held = { yaw: 0, pitch: 0 };
-        this.lean = { yaw: 0, pitch: 0 };
         this.wake();
         if (this.turn?.peelTo) {
             this.turn.peelTo = 0;

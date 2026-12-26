@@ -1,5 +1,5 @@
 // Draws the catalogue pages on 2D canvases. The 3D book uses them as textures; without WebGL they are shown as they are.
-import { petDesigns, type Ground, type PetDesign, type Side } from "@/data/printing";
+import { details, type Ground } from "@/data/printing";
 import { folio, type Page } from "@/lib/printing/book";
 
 /** Page size in drawing units. A touch wider than A4, so a spread fills more of a wide screen. */
@@ -26,7 +26,10 @@ const INK = { light: "#121212", dark: "#f2eee4" } as const;
 /** The boards and everything drawn on them. */
 export const COVER = "#161616";
 export const LOGO = "/printing/catalog/logo.webp";
-const SIDE_LABEL: Record<Side, string> = { front: "Mặt trước", back: "Mặt sau" };
+const PATTERN = "/printing/catalog/cover-pattern.webp";
+/** Plain tees from the shop photos, and where the print sits on them, as fractions of the picture. */
+const TEE = { light: "/photo/collections/shop/ctrl-alt-back.webp", dark: "/photo/collections/shop/inner-child-back.webp" } as const;
+const CHEST = { x: 0.275, y: 0.19, w: 0.46, h: 0.64 };
 
 const sansFamily = () => getComputedStyle(document.documentElement).getPropertyValue("--font-inter") || "sans-serif";
 
@@ -151,7 +154,7 @@ function drawPage(ctx: CanvasRenderingContext2D, index: number, o: Options, onRe
     const { t } = o;
     const spots: Hotspot[] = [];
     const load = (src: string) => image(src, onReady);
-    const design: PetDesign | null = "design" in page ? petDesigns[page.design] : null;
+    const design = "design" in page ? details[page.design] : null;
     const board = ["cover", "inside", "back"].includes(page.kind);
     const ground: Ground = design ? design.ground : board ? "dark" : "light";
     const ink = INK[ground];
@@ -167,51 +170,75 @@ function drawPage(ctx: CanvasRenderingContext2D, index: number, o: Options, onRe
     };
 
     ctx.setTransform(o.scale, 0, 0, o.scale, 0, 0);
-    const look = design?.look;
-    ctx.fillStyle = look ? (page.kind === "art" ? look.poster : look.page) : board ? COVER : PAPER[ground];
+    ctx.fillStyle = design ? (page.kind === "art" ? design.look.poster : design.look.page) : board ? COVER : PAPER[ground];
     ctx.fillRect(0, 0, PAGE.w, PAGE.h);
     ctx.fillStyle = ink;
 
-    if (page.kind === "cover") {
-        contain(ctx, load(LOGO), { x: 110, y: 500, w: 780, h: 200 });
-        pen.label("LOOKBOOK", 70, 1220, 34, 700);
-        pen.label("VOL. 01", 930, 1220, 34, 700, "right");
+    if (board) {
+        const pattern = load(PATTERN);
+        ctx.globalAlpha = page.kind === "inside" ? 0.07 : 0.13;
+        if (pattern) ctx.drawImage(pattern, 0, 0, PAGE.w, PAGE.h);
+        ctx.globalAlpha = 1;
     }
 
-    if (page.kind === "art" && design && look) {
-        const lead = design.lead ?? "front";
-        const src = design[lead] ?? design.front;
-        const img = load(src);
+    if (page.kind === "cover" || page.kind === "back") {
+        // The pattern steps back behind the logo.
+        const calm = ctx.createRadialGradient(500, 600, 120, 500, 600, 620);
+        calm.addColorStop(0, COVER);
+        calm.addColorStop(1, `${COVER}00`);
+        ctx.fillStyle = calm;
+        ctx.fillRect(0, 0, PAGE.w, PAGE.h);
+        contain(ctx, load(LOGO), { x: 110, y: 500, w: 780, h: 200 });
+    }
+
+    if (page.kind === "art" && design) {
+        const img = load(design.url);
         if (img) {
-            const { y, h } = look.crop ?? { y: 0, h: 1 };
-            const long = img.naturalWidth, short = img.naturalHeight * h;
-            const [w, tall] = look.upright ? [short, long] : [long, short];
-            // As large as fits: every print carries small type at its ends, so it is never cut or lost in the fold.
-            const fit = Math.min(PAGE.w / w, PAGE.h / tall) * 0.93;
+            const long = img.naturalWidth, short = img.naturalHeight;
+            // A long line of lettering runs up the page, or it would be a thin strip.
+            const upright = long > short * 2.5;
+            const fit = Math.min(PAGE.w / (upright ? short : long), PAGE.h / (upright ? long : short)) * 0.88;
             ctx.save();
             ctx.imageSmoothingQuality = "high";
             ctx.translate(PAGE.w / 2, PAGE.h / 2);
-            if (look.upright) ctx.rotate(-Math.PI / 2);
-            ctx.drawImage(img, 0, img.naturalHeight * y, long, short, (-long * fit) / 2, (-short * fit) / 2, long * fit, short * fit);
+            if (upright) ctx.rotate(-Math.PI / 2);
+            ctx.drawImage(img, (-long * fit) / 2, (-short * fit) / 2, long * fit, short * fit);
             ctx.restore();
         }
-        spots.push({ x: 0, y: 0, w: PAGE.w, h: PAGE.h, label: `${t("Phóng to")}: ${design.name}`, action: { type: "zoom", src, ground, label: `${design.id} · ${t(SIDE_LABEL[lead])}` } });
+        spots.push({ x: 0, y: 0, w: PAGE.w, h: PAGE.h, label: `${t("Phóng to")}: ${design.name}`, action: { type: "zoom", src: design.url, ground, label: design.name } });
     }
 
-    if (page.kind === "info" && design && look) {
+    if (page.kind === "info" && design) {
+        const tee = load(TEE[ground]), print = load(design.url);
+        if (print) {
+            // The same artwork, far too large, as a tone in the paper.
+            const wide = print.naturalWidth > print.naturalHeight * 1.5;
+            const long = wide ? print.naturalWidth : print.naturalHeight, short = wide ? print.naturalHeight : print.naturalWidth;
+            const fit = Math.max((PAGE.h * 1.15) / long, Math.min((PAGE.w * 0.9) / short, (PAGE.h * 1.9) / long));
+            ctx.save();
+            ctx.globalAlpha = 0.09;
+            ctx.translate(PAGE.w / 2, PAGE.h / 2);
+            if (wide) ctx.rotate(-Math.PI / 2);
+            ctx.drawImage(print, (-print.naturalWidth * fit) / 2, (-print.naturalHeight * fit) / 2, print.naturalWidth * fit, print.naturalHeight * fit);
+            ctx.restore();
+        }
         ctx.save();
         ctx.shadowColor = "rgba(0,0,0,0.35)";
         ctx.shadowBlur = 46 * o.scale;
         ctx.shadowOffsetY = 26 * o.scale;
-        const at = contain(ctx, load(look.tee), { x: 20, y: 150, w: 960, h: 780 });
+        const at = contain(ctx, tee, { x: 20, y: 150, w: 960, h: 780 });
         ctx.restore();
-        ctx.fillStyle = look.ink;
-        pen.label(design.id, 70, 84, 34, 700);
+        if (tee && print) {
+            const top = design.pair ? print.naturalHeight / 2 : 0;
+            const w = print.naturalWidth, h = print.naturalHeight - top;
+            const fit = Math.min((CHEST.w * at.w) / w, (CHEST.h * at.h) / h);
+            ctx.drawImage(print, 0, top, w, h, at.x + (CHEST.x + CHEST.w / 2) * at.w - (w * fit) / 2, at.y + CHEST.y * at.h, w * fit, h * fit);
+        }
+        ctx.fillStyle = design.look.ink;
         pen.label(String(folio(index, o.pages.length)), 930, 84, 34, 700, "right");
-const lines = nameLines(design.name);
+        const lines = nameLines(design.name);
         const size = Math.min(...lines.map(line => pen.fitted(line, 860, lines.length > 1 ? 165 : 300, 800)));
         lines.forEach((line, i) => pen.label(line, 70, 1110 + (i - (lines.length - 1) / 2) * size, size, 800));
-        spots.push({ ...at, label: `${t("Phóng to")}: ${t("Áo hoàn thiện")}`, action: { type: "zoom", src: look.tee, ground: design.ground === "light" ? "dark" : "light", label: `${design.id} · ${t("Áo hoàn thiện")}` } });
     }
 
     if (page.kind === "colophon") {
@@ -219,11 +246,6 @@ const lines = nameLines(design.name);
         pen.paragraph(t("Mang thiết kế của bạn tới, tụi mình in giúp."), 80, y + 20, 800, 48, 500, 1.4);
         const height = o.single ? 128 : 116;
         button({ x: 80, y: 1240 - height, w: 840, h: height }, t("Tự thiết kế áo"), "→", t("Tự thiết kế áo"), { type: "own" });
-    }
-
-    if (page.kind === "back") {
-        const logo = load(LOGO);
-        contain(ctx, logo, { x: 360, y: 590, w: 280, h: 90 });
     }
 
     // Grain on the boards only: over type and artwork it reads as blur. Then the fall of light into the binding.
