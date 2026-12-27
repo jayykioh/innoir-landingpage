@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { details, garments, placements } from "../../data/printing.ts";
-import { readDesign } from "./design.ts";
+import { fileName, readDesign } from "./design.ts";
 import { step } from "./history.ts";
 import { CUTS, cmOf, uvOf } from "./pattern.ts";
 import { artworkBox, clampTransform, printDimensions } from "./geometry.ts";
@@ -84,6 +84,13 @@ test("readDesign returns what was saved", () => {
         garment: "oversized", color: "black", sizes: { M: 2 },
         prints: [{ name: "FLAME", side: "front", placement: "front-center", transform: { x: 0.5, y: 0.4, s: 0.5, r: 10 }, art: details[7].url }],
     });
+});
+
+test("fileName lists the prints", () => {
+    const of = (...names) => fileName(names.map(name => ({ name })));
+    assert.equal(of("FLAME", "INNOIR DA NANG", "FLAME"), "INNOIR-FLAME-INNOIR DA NANG");
+    assert.equal(of("Ảnh của tôi.PNG", "a/b:c?.jpg"), "INNOIR-ẢNH CỦA TÔI-A B C");
+    assert.ok(of("x".repeat(300)).length <= 120);
 });
 
 test("readDesign keeps a mirrored print mirrored", () => {

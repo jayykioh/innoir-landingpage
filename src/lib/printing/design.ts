@@ -7,6 +7,12 @@ export type Design = { garment: string; color: string; sizes: Record<string, num
 
 const library = new Set([...details.map(item => item.url), ...petDesigns.flatMap(item => [item, ...(item.variants ?? [])]).flatMap(item => [item.front, item.back])]);
 
+/** INNOIR-FIRST PRINT-SECOND PRINT: each print once, without what a file name cannot hold. */
+export function fileName(prints: { name: string }[]) {
+    const names = prints.map(({ name }) => name.normalize("NFC").replace(/\.(png|jpe?g|webp)$/i, "").replace(/[\\/:*?"<>|\p{Cc}]+/gu, " ").replace(/\s+/g, " ").trim().toUpperCase());
+    return ["INNOIR", ...new Set(names.filter(Boolean))].join("-").slice(0, 120).replace(/[\s.-]+$/, "");
+}
+
 /** The design in a file, or null when it is not one of ours. The file comes from outside: nothing in it is trusted. */
 export function readDesign(text: string): Design | null {
     try {

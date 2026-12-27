@@ -1,5 +1,6 @@
 // Everything about a dressed tee that needs no 3D: its prints, the cloth textures, and the files a customer saves.
 import { placements, type Garment, type GarmentColor, type Side } from "@/data/printing";
+import { fileName } from "@/lib/printing/design";
 import { artworkBox, printDimensions, type Transform } from "@/lib/printing/geometry";
 import { CUTS, outline, TEX, uvOf, type Cut } from "@/lib/printing/pattern";
 
@@ -103,7 +104,6 @@ function download(blob: Blob, name: string) {
     Object.assign(document.createElement("a"), { href: url, download: name }).click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000); // a busy machine starts the download late
 }
-const fileName = ({ garment, color }: Shirt) => `innoir-${garment.id}-${color.id}`;
 
 /** One picture with both sides, and each printed sleeve, as they look in 3D. */
 export async function saveMockup(shirt: Shirt, shoot: (side: Side, size: number) => HTMLCanvasElement, labels: Record<Side, string>, summary: string) {
@@ -133,7 +133,7 @@ export async function saveMockup(shirt: Shirt, shoot: (side: Side, size: number)
     // Not toBlob: Chrome puts that off while the tee is moving, for seven seconds and more.
     const blob = await fetch(canvas.toDataURL("image/png")).then(res => res.blob());
     if (blob.type !== "image/png") throw new Error("PNG"); // too large a canvas gives an empty address
-    download(blob, fileName(shirt) + ".png");
+    download(blob, fileName(shirt.layers) + ".png");
 }
 
 /** The design as data: measures for the press, the customer's own files at full size. `readDesign` opens it again. */
@@ -155,5 +155,5 @@ export async function saveDesign(shirt: Shirt, sizes: Record<string, number>) {
         };
     }));
     const file = { innoir: 1, garment: shirt.garment.id, color: shirt.color.id, colorHex: shirt.color.hex, sizes, patternCm: cutOf(shirt.garment), prints };
-    download(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }), fileName(shirt) + ".json");
+    download(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }), fileName(shirt.layers) + ".json");
 }
