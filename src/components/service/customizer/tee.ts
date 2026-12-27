@@ -12,6 +12,9 @@ export type Layer = {
     name: string;
     placementId: string;
     transform: Transform;
+    /** Mirrored left to right, or top to bottom, before it is turned. */
+    flipX?: boolean;
+    flipY?: boolean;
 };
 
 export type Shirt = { garment: Garment; color: GarmentColor; layers: Layer[] };
@@ -42,7 +45,8 @@ export function shrink(image: HTMLImageElement) {
 }
 
 /** Paints one panel, flat as it is cut: cloth, seams, prints. The 3D tee wears it as a texture. */
-export function paintPanel(canvas: HTMLCanvasElement, { garment, color, layers }: Shirt, panel: Side | "sleeve") {
+export function paintPanel(canvas: HTMLCanvasElement, { garment, color, layers }: Shirt, panel: Side) {
+    const sleeve = panel === "left" || panel === "right";
     const cut = cutOf(garment);
     const ctx = canvas.getContext("2d")!;
     const unit = canvas.width / TEX;
@@ -66,10 +70,10 @@ export function paintPanel(canvas: HTMLCanvasElement, { garment, color, layers }
         ctx.setLineDash([]);
     };
     const across = (y: number): [number, number][] => [[-TEX / 2, y], [TEX / 2, y]];
-    const hem = panel === "sleeve" ? cut.sleeve : cut.long;
+    const hem = sleeve ? cut.sleeve : cut.long;
     stitches(across(hem - 2.4));
     stitches(across(hem - 1.9));
-    if (panel !== "sleeve") {
+    if (!sleeve) {
         const { side, hole, shoulder, neck } = outline(cut, panel === "front" ? cut.neckFront : cut.neckBack);
         for (const edge of [side, hole, shoulder]) for (const sign of [1, -1]) {
             const seam = edge.map(([x, y]): [number, number] => [x * sign, y]);
@@ -86,6 +90,7 @@ export function paintPanel(canvas: HTMLCanvasElement, { garment, color, layers }
         ctx.save();
         ctx.translate(box.cx, box.cy);
         ctx.rotate(layer.transform.r * Math.PI / 180);
+        ctx.scale(layer.flipX ? -1 : 1, layer.flipY ? -1 : 1);
         ctx.drawImage(layer.picture, -box.w / 2, -box.h / 2, box.w, box.h);
         ctx.restore();
     }
@@ -100,11 +105,12 @@ function download(blob: Blob, name: string) {
 }
 const fileName = ({ garment, color }: Shirt) => `innoir-${garment.id}-${color.id}`;
 
-/** One picture with both sides, as they look in 3D. */
+/** One picture with both sides, and each printed sleeve, as they look in 3D. */
 export async function saveMockup(shirt: Shirt, shoot: (side: Side, size: number) => HTMLCanvasElement, labels: Record<Side, string>, summary: string) {
     const SIZE = 1500;
+    const sides = (["front", "back", "left", "right"] as const).filter((side, i) => i < 2 || shirt.layers.some(item => item.side === side));
     const canvas = document.createElement("canvas");
-    canvas.width = SIZE * 2;
+    canvas.width = SIZE * sides.length;
     canvas.height = SIZE + 300;
     const ctx = canvas.getContext("2d")!;
     ctx.fillStyle = "#4a4a48";
@@ -113,7 +119,7 @@ export async function saveMockup(shirt: Shirt, shoot: (side: Side, size: number)
     ctx.font = "bold 50px sans-serif";
     ctx.fillText("INNOIR   /   " + summary, 60, 96, canvas.width - 120);
     ctx.textAlign = "center";
-    (["front", "back"] as const).forEach((side, index) => {
+    sides.forEach((side, index) => {
         ctx.drawImage(shoot(side, SIZE), index * SIZE, 110);
         const middle = (index + 0.5) * SIZE;
         ctx.font = "bold 50px sans-serif";
@@ -124,7 +130,9 @@ export async function saveMockup(shirt: Shirt, shoot: (side: Side, size: number)
             return `${item.name} (${Math.round(widthCm)} × ${Math.round(heightCm)} cm)`;
         }).join("  /  "), middle, SIZE + 250, SIZE - 80);
     });
-    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("PNG")), "image/png"));
+    // Not toBlob: Chrome puts that off while the tee is moving, for seven seconds and more.
+    const blob = await fetch(canvas.toDataURL("image/png")).then(res => res.blob());
+    if (blob.type !== "image/png") throw new Error("PNG"); // too large a canvas gives an empty address
     download(blob, fileName(shirt) + ".png");
 }
 
@@ -142,8 +150,8 @@ export async function saveDesign(shirt: Shirt, sizes: Record<string, number>) {
         })) : own ? layer.image.src : new URL(layer.image.src).pathname;
         return {
             name: layer.name, side: layer.side, placement: layer.placementId,
-            print: { widthCm: cm(widthCm), heightCm: cm(heightCm), centreRightOfMiddleCm: cm(cx), centreBelowNeckPointCm: cm(cy), turnedClockwiseDeg: cm(layer.transform.r), dpi: own ? Math.round(dpi) : undefined },
-            transform: layer.transform, art,
+            print: { widthCm: cm(widthCm), heightCm: cm(heightCm), centreRightOfMiddleCm: cm(cx), [/front|back/.test(layer.side) ? "centreBelowNeckPointCm" : "centreBelowSleeveTopCm"]: cm(cy), turnedClockwiseDeg: cm(layer.transform.r), dpi: own ? Math.round(dpi) : undefined },
+            transform: layer.transform, flipX: layer.flipX || undefined, flipY: layer.flipY || undefined, art,
         };
     }));
     const file = { innoir: 1, garment: shirt.garment.id, color: shirt.color.id, colorHex: shirt.color.hex, sizes, patternCm: cutOf(shirt.garment), prints };

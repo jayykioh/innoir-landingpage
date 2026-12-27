@@ -29,7 +29,7 @@ export default function TeeStage(props: StageProps) {
         return () => watch.disconnect();
     }, []);
     return (
-        <div ref={box} className="group absolute inset-x-0 -top-16 bottom-0 max-lg:bottom-9" data-lenis-prevent-wheel={awake || undefined}
+        <div ref={box} className="group absolute inset-x-0 -top-16 bottom-0 max-lg:bottom-20" data-lenis-prevent-wheel={awake || undefined}
             onPointerDownCapture={() => setAwake(true)} onPointerLeave={event => { if (event.pointerType === "mouse" && !event.buttons) setAwake(false); }}>
             <Guard><Suspense><TeeScene {...props} awake={awake} seen={seen} /></Suspense></Guard>
         </div>

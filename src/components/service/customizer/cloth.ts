@@ -1,9 +1,10 @@
 // Moves the 3D tee: plays the breeze stored in its GLB, lets the hem trail when the tee is turned, and says where on the cloth a print lies.
 import * as THREE from "three";
+import type { Side } from "@/data/printing";
 import { TEX, uvOf, type Cut } from "@/lib/printing/pattern";
 
-export type PanelName = "front" | "back" | "sleeve" | "collar";
-const NAMES: PanelName[] = ["front", "back", "sleeve", "collar"];
+export type PanelName = Side | "collar";
+export const PANELS: PanelName[] = ["front", "back", "left", "right", "collar"];
 /** Spot on the cloth of a panel, given in cm; false outside the panel. */
 export type Locate = (x: number, y: number, point: THREE.Vector3, normal: THREE.Vector3) => boolean;
 
@@ -11,7 +12,7 @@ export type Cloth = {
     geometry: Record<PanelName, THREE.BufferGeometry>;
     /** `strength` 0 is the tee at rest; `twist` is how far the hem lags behind, in radians. */
     move: (time: number, strength: number, twist: number) => void;
-    locate: Record<"front" | "back", Locate>;
+    locate: Record<Side, Locate>;
     dispose: () => void;
 };
 
@@ -19,9 +20,15 @@ export function makeCloth(nodes: Record<string, THREE.Mesh>, clip: THREE.Animati
     const { times, values } = clip.tracks[0], shapes = values.length / times.length;
     // Panels meet in points that share a place; those points share a normal too, or every seam would show.
     const welded = new Map<string, number>();
-    const pieces = NAMES.map(name => {
-        const source = nodes[name].geometry, { position, normal, uv, color } = source.attributes, count = position.count;
-        const read = (attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => Float32Array.from({ length: count * 3 }, (_, k) => attribute.getComponent(Math.floor(k / 3), k % 3));
+    const pieces = PANELS.map(name => {
+        // The model holds both sleeves in one piece; here each is a panel with prints of its own.
+        const sign = name === "left" ? 1 : name === "right" ? -1 : 0;
+        const source = nodes[sign ? "sleeve" : name].geometry, { position, normal, uv, color } = source.attributes;
+        const own = Array.from({ length: position.count }, (_, i) => i).filter(i => !sign || position.getX(i) * sign > 0), count = own.length;
+        const place = new Map(own.map((from, to) => [from, to]));
+        const faces = Array.from(source.index!.array).filter(i => place.has(i)).map(i => place.get(i)!);
+        type Source = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+        const read = (attribute: Source, size = 3) => Float32Array.from({ length: count * size }, (_, k) => attribute.getComponent(own[Math.floor(k / size)], k % size));
         const base = read(position), knot = new Uint32Array(count), hang = new Float32Array(count);
         for (let i = 0; i < count; i++) {
             const key = [0, 1, 2].map(c => Math.round(base[i * 3 + c] * 20000)).join();
@@ -32,9 +39,9 @@ export function makeCloth(nodes: Record<string, THREE.Mesh>, clip: THREE.Animati
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute("position", new THREE.BufferAttribute(base.slice(), 3).setUsage(THREE.DynamicDrawUsage));
         geometry.setAttribute("normal", new THREE.BufferAttribute(read(normal), 3).setUsage(THREE.DynamicDrawUsage));
-        geometry.setAttribute("uv", uv).setAttribute("color", color).setIndex(source.index);
+        geometry.setAttribute("uv", new THREE.BufferAttribute(read(uv, 2), 2)).setAttribute("color", new THREE.BufferAttribute(read(color), 3)).setIndex(faces);
         geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0.8);
-        return { geometry, base, knot, hang, index: source.index!.array, moves: source.morphAttributes.position!.map(read) };
+        return { geometry, base, knot, hang, index: faces, moves: source.morphAttributes.position!.map(shape => read(shape)) };
     });
     const sums = new Float32Array(welded.size * 3);
 
@@ -74,8 +81,8 @@ export function makeCloth(nodes: Record<string, THREE.Mesh>, clip: THREE.Animati
     }
     move(0, 0, 0);
 
-    const geometry = Object.fromEntries(NAMES.map((name, i) => [name, pieces[i].geometry])) as Cloth["geometry"];
-    return { geometry, move, locate: { front: locator(geometry.front), back: locator(geometry.back) }, dispose: () => pieces.forEach(piece => piece.geometry.dispose()) };
+    const geometry = Object.fromEntries(PANELS.map((name, i) => [name, pieces[i].geometry])) as Cloth["geometry"];
+    return { geometry, move, locate: { front: locator(geometry.front), back: locator(geometry.back), left: locator(geometry.left), right: locator(geometry.right) }, dispose: () => pieces.forEach(piece => piece.geometry.dispose()) };
 }
 
 /** Finds places of the flat pattern on the moving cloth: a grid of half-centimetres that knows its triangles. */

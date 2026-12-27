@@ -2,7 +2,8 @@
 // Everything here is a starting example: INNOIR must confirm garments, colours, print areas and prices before launch.
 import type { Rect, Transform } from "@/lib/printing/geometry";
 
-export type Side = "front" | "back";
+/** Left and right are the wearer's: the left sleeve is on the right in a picture of the front. */
+export type Side = "front" | "back" | "left" | "right";
 
 export type Placement = {
     id: string;
@@ -10,7 +11,7 @@ export type Placement = {
     side: Side;
     /** Only placements the print equipment supports should be enabled. */
     enabled: boolean;
-    /** Printable area in cm on the panel, as seen from outside: x from the middle, y down from where the shoulder meets the neck. */
+    /** Printable area in cm on the panel, as seen from outside: x from the middle, y down from where the shoulder meets the neck; on a sleeve, from its top seam. */
     area: Rect;
     initial: Transform;
 };
@@ -18,8 +19,10 @@ export type Placement = {
 // Estimates that fit both cuts: replace with what the press can really print.
 export const placements: Placement[] = [
     { id: "front-center", label: "Giữa ngực", side: "front", enabled: true, area: { x: -19, y: 12.5, w: 38, h: 50 }, initial: { x: 0.5, y: 0.34, s: 0.8, r: 0 } },
-    { id: "left-chest", label: "Ngực trái", side: "front", enabled: true, area: { x: 5, y: 14, w: 12, h: 12 }, initial: { x: 0.5, y: 0.5, s: 0.8, r: 0 } },
+    { id: "left-chest", label: "Ngực trái", side: "front", enabled: true, area: { x: -19, y: 12.5, w: 38, h: 50 }, initial: { x: 0.79, y: 0.15, s: 0.25, r: 0 } },
     { id: "back-center", label: "Giữa lưng", side: "back", enabled: true, area: { x: -20, y: 6, w: 40, h: 56 }, initial: { x: 0.5, y: 0.34, s: 0.85, r: 0 } },
+    { id: "left-sleeve", label: "Giữa tay áo", side: "left", enabled: true, area: { x: -7, y: 6, w: 14, h: 13.5 }, initial: { x: 0.5, y: 0.5, s: 0.5, r: 0 } },
+    { id: "right-sleeve", label: "Giữa tay áo", side: "right", enabled: true, area: { x: -7, y: 6, w: 14, h: 13.5 }, initial: { x: 0.5, y: 0.5, s: 0.5, r: 0 } },
 ];
 
 export type GarmentColor = { id: string; label: string; hex: string };

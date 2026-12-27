@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { details, garments, placements } from "../../data/printing.ts";
 import { readDesign } from "./design.ts";
+import { step } from "./history.ts";
 import { CUTS, cmOf, uvOf } from "./pattern.ts";
 import { artworkBox, clampTransform, printDimensions } from "./geometry.ts";
 import { validateContact } from "./validation.ts";
@@ -47,6 +48,10 @@ test("printDimensions reads the area as cm", () => {
 
 test("print areas lie on the cloth of every cut", () => {
     for (const cut of CUTS) for (const { side, area } of placements) {
+        if (side === "left" || side === "right") {
+            assert.ok(Math.max(-area.x, area.x + area.w) < cut.cuff / 2 && area.y > 5 && area.y + area.h < cut.sleeve - 3, `${cut.id} ${side}`);
+            continue;
+        }
         assert.ok(Math.max(-area.x, area.x + area.w) < cut.half - 1.2, `${cut.id} ${side}`);
         assert.ok(area.y >= (side === "front" && area.x < 0 ? cut.neckFront : cut.neckBack) && area.y + area.h < cut.long - 3);
         for (const [u, v] of [uvOf(-cut.half, 0), uvOf(cut.half, cut.long)]) assert.ok(u > 0 && u < 1 && v > 0 && v < 1);
@@ -60,6 +65,15 @@ test("print areas lie on the cloth of every cut", () => {
     close(y, 21);
 });
 
+test("undo and redo go step by step, a whole drag at once", () => {
+    const to = (value, tag) => ({ type: "edit", make: () => value, tag });
+    let state = [to(1), to(2, "drag 1"), to(3, "drag 1"), to(4, "drag 2")].reduce(step, { past: [], now: 0, future: [] });
+    const seen = ["undo", "undo", "undo", "undo", "redo", "redo"].map(type => (state = step(state, { type })).now);
+    assert.deepEqual(seen, [3, 1, 0, 0, 1, 3]);
+    state = step(state, to(9, "drag 1")); // a tag from before an undo starts a new step
+    assert.deepEqual([state.past.at(-1), state.now, state.future], [3, 9, []]);
+});
+
 const saved = {
     innoir: 1, garment: "oversized", color: "black", sizes: { M: 2 },
     prints: [{ name: "FLAME", side: "front", placement: "front-center", transform: { x: 0.5, y: 0.4, s: 0.5, r: 10 }, art: details[7].url }],
@@ -70,6 +84,11 @@ test("readDesign returns what was saved", () => {
         garment: "oversized", color: "black", sizes: { M: 2 },
         prints: [{ name: "FLAME", side: "front", placement: "front-center", transform: { x: 0.5, y: 0.4, s: 0.5, r: 10 }, art: details[7].url }],
     });
+});
+
+test("readDesign keeps a mirrored print mirrored", () => {
+    const [print] = readDesign(JSON.stringify({ ...saved, prints: [{ ...saved.prints[0], flipX: true, flipY: "yes" }] })).prints;
+    assert.deepEqual([print.flipX, print.flipY], [true, undefined]);
 });
 
 test("readDesign refuses files that are broken or point elsewhere", () => {

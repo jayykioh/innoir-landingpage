@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type Ref, type RefObject } from "react";
+import { Suspense, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type Ref, type RefObject } from "react";
 import { Environment, Lightformer, OrbitControls, useGLTF } from "@react-three/drei";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Pause, Play } from "lucide-react";
@@ -8,9 +8,9 @@ import * as THREE from "three";
 import type { OrbitControls as Controls } from "three-stdlib";
 import { useMarket } from "@/components/Market";
 import type { Side } from "@/data/printing";
-import { clampTransform, type Transform } from "@/lib/printing/geometry";
+import { artworkBox, clampTransform, type Transform } from "@/lib/printing/geometry";
 import { cmOf, CUTS, standOf, type Cut } from "@/lib/printing/pattern";
-import { knitRelief, makeCloth, ribRelief, trail, type Locate } from "./cloth";
+import { knitRelief, makeCloth, PANELS, ribRelief, trail, type Locate } from "./cloth";
 import { cutOf, layout, paintPanel, type Layer, type Shirt } from "./tee";
 
 export type StageApi = {
@@ -23,8 +23,11 @@ export type StageProps = Shirt & {
     side: Side;
     onSide: (side: Side) => void;
     active?: Layer;
-    onSelect: (id: number) => void;
-    onChange: (transform: Transform) => void;
+    onSelect: (id?: number) => void;
+    /** `gesture` names the drag this belongs to, so that it is undone as one step. */
+    onChange: (id: number, transform: Transform, gesture: string) => void;
+    /** Puts a second one on the same spot and gives it back. */
+    onCopy: (layer: Layer) => Layer;
     label: string;
     ref?: Ref<StageApi>;
 };
@@ -34,11 +37,13 @@ const TILT = Math.PI / 2 - 0.05;
 const NEAREST = 0.3; // of the distance that shows the whole tee
 const model = (cut: string) => `/printing/tee/${cut}.glb`;
 CUTS.forEach(cut => useGLTF.preload(model(cut.id), false, false));
-const yawOf = (side: Side) => (side === "back" ? Math.PI : 0);
+const YAW: Record<Side, number> = { front: 0, back: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 };
+const facing = (yaw: number): Side => (Math.abs(yaw) < Math.PI / 3 ? "front" : Math.abs(yaw) > (Math.PI * 2) / 3 ? "back" : yaw > 0 ? "left" : "right");
+let gestures = 0;
 const BREEZE = 0.5; // of the wind the cloth was recorded in
-const HEADROOM = 100; // px at the top of the stage that the side buttons and the page header take
+const HEADROOM = 90; // px at the top of the stage that the side buttons and the page header take
 /** How far to stand back to see the whole tee. */
-const fit = (aspect: number) => Math.max(0.51, 0.47 / aspect) / Math.tan((FOV * Math.PI) / 360);
+const fit = (aspect: number) => Math.max(0.525, 0.47 / aspect) / Math.tan((FOV * Math.PI) / 360);
 /** Stands around the tee; closer in, the eye rises to the chest, where the prints are. */
 function stand(camera: THREE.Camera, target: THREE.Vector3, yaw: number, tilt: number, distance: number, aspect: number, height = Infinity) {
     const rest = (HEADROOM / height) * fit(aspect) * Math.tan((FOV * Math.PI) / 360) - 0.015;
@@ -47,14 +52,15 @@ function stand(camera: THREE.Camera, target: THREE.Vector3, yaw: number, tilt: n
     camera.lookAt(target);
 }
 
-function repaint(texture: THREE.CanvasTexture, shirt: Shirt, panel: Side | "sleeve") {
+function repaint(texture: THREE.CanvasTexture, shirt: Shirt, panel: Side) {
     paintPanel(texture.image as HTMLCanvasElement, shirt, panel);
     texture.needsUpdate = true;
 }
 
-type Panels = Record<Side | "sleeve", THREE.CanvasTexture>;
+const SIDES: Side[] = ["front", "back", "left", "right"];
+type Panels = Record<Side, THREE.CanvasTexture>;
 /** What the parts of the scene tell each other between renders. */
-type Shared = RefObject<{ overPrint: boolean; overHandle: boolean; rest: () => void }>;
+type Shared = RefObject<{ overPrint: boolean; overHandle: boolean; /** A print is being moved: show when it is in the middle. */ guide: boolean; rest: () => void }>;
 
 /** The print under a spot on a panel, the topmost first. */
 const layerAt = (layers: Layer[], side: Side, x: number, y: number) => layers.findLast(layer => {
@@ -63,9 +69,9 @@ const layerAt = (layers: Layer[], side: Side, x: number, y: number) => layers.fi
     return Math.abs(dx * Math.cos(turn) - dy * Math.sin(turn)) <= box.w / 2 && Math.abs(dx * Math.sin(turn) + dy * Math.cos(turn)) <= box.h / 2;
 });
 
-type Drag = { layer: Layer; mesh: THREE.Object3D; x: number; y: number };
+type Drag = { layer: Layer; mesh: THREE.Object3D; x: number; y: number; gesture: string };
 
-function Tee({ garment, color, layers, active, onSelect, onChange, frame, sharedRef, moving }: Omit<StageProps, "ref" | "side" | "onSide" | "label"> & { frame: Frame; sharedRef: Shared; moving: boolean }) {
+function Tee({ garment, color, layers, active, onSelect, onChange, onCopy, frame, sharedRef, moving }: Omit<StageProps, "ref" | "side" | "onSide" | "label"> & { frame: Frame; sharedRef: Shared; moving: boolean }) {
     const { nodes, animations } = useGLTF(model(garment.cut), false, false) as unknown as { nodes: Record<string, THREE.Mesh>; animations: THREE.AnimationClip[] };
     const cut = cutOf(garment);
     const invalidate = useThree(state => state.invalidate);
@@ -75,9 +81,9 @@ function Tee({ garment, color, layers, active, onSelect, onChange, frame, shared
     useEffect(() => { change.current = onChange; });
 
     const relieved = useMemo(() => ({ knit: knitRelief(), rib: ribRelief() }), []);
-    const panels = useMemo(() => Object.fromEntries((["front", "back", "sleeve"] as const).map(name => {
+    const panels = useMemo(() => Object.fromEntries(SIDES.map(name => {
         const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = name === "sleeve" ? 1024 : 2048;
+        canvas.width = canvas.height = 2048;
         const texture = new THREE.CanvasTexture(canvas);
         texture.flipY = false; // like the UVs of a GLB
         texture.colorSpace = THREE.SRGBColorSpace;
@@ -89,7 +95,7 @@ function Tee({ garment, color, layers, active, onSelect, onChange, frame, shared
     // Only the panel that changed is painted again.
     const painted = useRef<Partial<Record<keyof Panels, unknown[]>>>({});
     useLayoutEffect(() => {
-        for (const name of ["front", "back", "sleeve"] as const) {
+        for (const name of SIDES) {
             const state = [garment, color, ...layers.filter(layer => layer.side === name)];
             const before = painted.current[name];
             if (before?.length === state.length && state.every((value, i) => value === before[i])) continue;
@@ -117,7 +123,7 @@ function Tee({ garment, color, layers, active, onSelect, onChange, frame, shared
         trail(state, turning, step);
         if (!moving) state.twist = state.speed = 0;
         cloth.move(state.time, state.strength, state.twist);
-        drawFrame(frame, active, active && cloth.locate[active.side], camera, size);
+        drawFrame(frame, active, active && cloth.locate[active.side], camera, size, sharedRef.current.guide);
         if (state.strength || state.twist) invalidate();
     });
     useEffect(() => invalidate(), [active, cloth, moving, invalidate]);
@@ -133,13 +139,18 @@ function Tee({ garment, color, layers, active, onSelect, onChange, frame, shared
             const uv = ray.intersectObject(held.mesh, false)[0]?.uv;
             if (!uv) return;
             const [x, y] = cmOf(uv.x, uv.y), { area, aspect } = layout(held.layer), from = held.layer.transform;
-            const next = { ...from, x: from.x + (x - held.x) / area.w, y: from.y + (y - held.y) / area.h };
-            if (Math.abs(next.x - 0.5) < 0.015) next.x = 0.5; // clicks into the middle
-            change.current(clampTransform(area, aspect, next));
+            let dx = x - held.x, dy = y - held.y;
+            if (event.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+            const next = { ...from, x: from.x + dx / area.w, y: from.y + dy / area.h };
+            if (!event.ctrlKey && !event.metaKey && Math.abs(next.x - 0.5) < 0.015) next.x = 0.5; // clicks into the middle
+            sharedRef.current.guide = true;
+            change.current(held.layer.id, clampTransform(area, aspect, next), held.gesture);
         };
         const end = () => {
             if (!drag.current) return;
             drag.current = null;
+            sharedRef.current.guide = false;
+            invalidate();
             (get().controls as Controls | null)!.enabled = true;
         };
         // A finger on a print moves the print, not the page.
@@ -155,11 +166,11 @@ function Tee({ garment, color, layers, active, onSelect, onChange, frame, shared
             removeEventListener("pointercancel", end);
             element.removeEventListener("touchstart", hold);
         };
-    }, [get]);
+    }, [get, invalidate, sharedRef]);
 
-    const spot = (event: ThreeEvent<globalThis.PointerEvent>) => {
-        const side = event.object.name;
-        if ((side !== "front" && side !== "back") || !event.uv) return;
+    const spot = (event: ThreeEvent<MouseEvent>) => {
+        const side = SIDES.find(name => name === event.object.name);
+        if (!side || !event.uv) return;
         const [x, y] = cmOf(event.uv.x, event.uv.y);
         const layer = layerAt(layers, side, x, y);
         return layer && { layer, x, y, mesh: event.object };
@@ -174,9 +185,11 @@ function Tee({ garment, color, layers, active, onSelect, onChange, frame, shared
                 const found = event.nativeEvent.isPrimary && !event.nativeEvent.button && spot(event);
                 if (!found) return;
                 (get().controls as Controls | null)!.enabled = false;
-                drag.current = found;
-                onSelect(found.layer.id);
+                const layer = event.nativeEvent.altKey ? onCopy(found.layer) : found.layer;
+                drag.current = { ...found, layer, gesture: `drag ${++gestures}` };
+                onSelect(layer.id);
             }}
+            onClick={event => { event.stopPropagation(); if (event.delta < 4 && !spot(event)) onSelect(); }}
             onPointerMove={event => {
                 event.stopPropagation();
                 if (drag.current || event.nativeEvent.buttons || event.nativeEvent.pointerType === "touch") return;
@@ -184,7 +197,7 @@ function Tee({ garment, color, layers, active, onSelect, onChange, frame, shared
                 cursor(sharedRef.current.overPrint ? "move" : "");
             }}
             onPointerOut={() => { sharedRef.current.overPrint = false; if (!drag.current) cursor(""); }}>
-            {(["front", "back", "sleeve", "collar"] as const).map(name => (
+            {PANELS.map(name => (
                 <group key={name}>
                     <mesh name={name} geometry={cloth.geometry[name]} castShadow receiveShadow>
                         <meshPhysicalMaterial vertexColors roughness={0.92} sheen={0.5} sheenRoughness={0.55} sheenColor={fuzz}
@@ -242,7 +255,7 @@ function Studio({ side, onSide, awake, sharedRef, ref }: Pick<StageProps, "side"
     useLayoutEffect(() => {
         const orbit = controls.current!, { camera } = get();
         const zoom = last.current ? orbit.getDistance() / fit(last.current) : 1;
-        const yaw = last.current ? orbit.getAzimuthalAngle() : yawOf(shown.current);
+        const yaw = last.current ? orbit.getAzimuthalAngle() : YAW[shown.current];
         stand(camera, orbit.target, yaw, last.current ? orbit.getPolarAngle() : TILT, fit(aspect) * zoom, aspect, height);
         last.current = aspect;
         invalidate();
@@ -263,17 +276,20 @@ function Studio({ side, onSide, awake, sharedRef, ref }: Pick<StageProps, "side"
         stand(camera, orbit.target, yaw, tilt, distance, aspect, height);
         light(key.current!, scene, yaw);
         // The buttons follow the side in view, not a turn they started themselves.
-        const facing: Side = Math.abs(yaw) > Math.PI / 2 ? "back" : "front";
-        if (!to && facing !== shown.current) {
-            shown.current = facing;
-            onSide(facing);
+        const seen = facing(yaw);
+        if (!to && seen !== shown.current) {
+            shown.current = seen;
+            onSide(seen);
         }
     }, -1);
 
     useImperativeHandle(ref, () => ({
         face(to) {
+            const small = (side: Side) => side === "left" || side === "right"; // a sleeve is looked at from close by
+            const now = goal.current?.distance ?? controls.current!.getDistance();
+            const distance = small(to) ? Math.min(now, fit(aspect) * 0.6) : small(shown.current) ? fit(aspect) : now;
             shown.current = to;
-            goal.current = { yaw: yawOf(to), tilt: TILT, distance: goal.current?.distance ?? controls.current!.getDistance() };
+            goal.current = { yaw: YAW[to], tilt: TILT, distance };
             invalidate();
         },
         zoom(by) {
@@ -284,11 +300,11 @@ function Studio({ side, onSide, awake, sharedRef, ref }: Pick<StageProps, "side"
         shoot(face, size) {
             const { gl, scene } = get(), pixels = gl.getPixelRatio(), before = gl.getSize(new THREE.Vector2());
             const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 10), picture = document.createElement("canvas");
-            stand(camera, new THREE.Vector3(), yawOf(face), TILT, fit(1) * 0.92, 1);
+            stand(camera, new THREE.Vector3(), YAW[face], TILT, fit(1) * 0.92, 1);
             picture.width = picture.height = size;
             try {
                 sharedRef.current.rest();
-                light(key.current!, scene, yawOf(face));
+                light(key.current!, scene, YAW[face]);
                 gl.setPixelRatio(1);
                 gl.setSize(size, size, false);
                 gl.render(scene, camera);
@@ -322,10 +338,11 @@ function Studio({ side, onSide, awake, sharedRef, ref }: Pick<StageProps, "side"
 
 // ---------- the frame around the chosen print ----------
 
-type Frame = RefObject<{ box: SVGPathElement; stem: SVGLineElement; knob: SVGGElement; corner: SVGGElement; all: SVGGElement; cx: number; cy: number } | null>;
+type Spot = [number, number];
+type Frame = RefObject<{ box: SVGPathElement; guide: SVGPathElement; stem: SVGLineElement; knob: SVGGElement; corners: SVGGElement[]; all: SVGGElement; centre: Spot; at: Spot[] } | null>;
 
 /** Lays the frame on the folds of the cloth and puts the handles at its edge. */
-function drawFrame(frame: Frame, active: Layer | undefined, locate: Locate | undefined, camera: THREE.Camera, size: { width: number; height: number }) {
+function drawFrame(frame: Frame, active: Layer | undefined, locate: Locate | undefined, camera: THREE.Camera, size: { width: number; height: number }, guide: boolean) {
     const parts = frame.current;
     if (!parts) return;
     const point = new THREE.Vector3(), normal = new THREE.Vector3(), eye = new THREE.Vector3();
@@ -351,78 +368,89 @@ function drawFrame(frame: Frame, active: Layer | undefined, locate: Locate | und
         pen = "L";
     }
     parts.box.setAttribute("d", path + (path.lastIndexOf("M") ? "" : "Z"));
-    const top = at(0, -h) ?? centre, end = at(w, h) ?? centre;
+    const top = at(0, -h) ?? centre;
     const reach = Math.hypot(top[0] - centre[0], top[1] - centre[1]) || 1;
     const knob = [top[0] + ((top[0] - centre[0]) / reach) * 30, top[1] + ((top[1] - centre[1]) / reach) * 30];
     Object.entries({ x1: top[0], y1: top[1], x2: knob[0], y2: knob[1] }).forEach(([name, value]) => parts.stem.setAttribute(name, value.toFixed(1)));
     parts.knob.setAttribute("transform", `translate(${knob[0]} ${knob[1]})`);
-    parts.corner.setAttribute("transform", `translate(${end[0]} ${end[1]})`);
-    parts.cx = centre[0];
-    parts.cy = centre[1];
+    parts.centre = [centre[0], centre[1]];
+    parts.corners.forEach((corner, i) => {
+        const [x, y] = at(corners[i][0], corners[i][1]) ?? centre;
+        corner.setAttribute("transform", `translate(${x} ${y})`);
+        parts.at[i] = [x, y];
+    });
+    const { area } = box, middle = area.x + area.w / 2;
+    const line = guide && active!.transform.x === 0.5 ? Array.from({ length: 25 }, (_, i) => project(middle, area.y + (area.h * i) / 24)).filter(spot => spot !== null) : [];
+    parts.guide.setAttribute("d", line.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(""));
 }
 
-type Pull = { mode: "scale" | "rotate"; from: Transform; reach: number; angle: number };
+type Pull = { /** 0 to 3: the corner being pulled, clockwise from the top left. */ corner?: number; from: Transform; start: Spot; centre: Spot; opposite: Spot; gesture: string };
+const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+const GRIP = "fill-transparent [r:15px] pointer-coarse:[r:22px]";
 
-/** Handles over the 3D view, in white that inverts what is under it, so they show on any tee. */
+/** Handles over the 3D view, as in any picture editor: pull a corner to scale, the knob to turn. */
 function Handles({ frame, active, onChange, sharedRef }: Pick<StageProps, "active" | "onChange"> & { frame: Frame; sharedRef: Shared }) {
     const svg = useRef<SVGSVGElement>(null);
     const pull = useRef<Pull | null>(null);
     useImperativeHandle(frame, () => {
         const find = <T extends SVGElement>(name: string) => svg.current!.querySelector<T>(`[data-part=${name}]`)!;
-        return { all: find<SVGGElement>("all"), box: find<SVGPathElement>("box"), stem: find<SVGLineElement>("stem"), knob: find<SVGGElement>("knob"), corner: find<SVGGElement>("corner"), cx: 0, cy: 0 };
+        const parts: NonNullable<Frame["current"]> = {
+            all: find<SVGGElement>("all"), box: find<SVGPathElement>("box"), guide: find<SVGPathElement>("guide"), stem: find<SVGLineElement>("stem"), knob: find<SVGGElement>("knob"),
+            corners: CORNERS.map((_, i) => find<SVGGElement>(`corner${i}`)), centre: [0, 0], at: [],
+        };
+        return parts;
     }, []);
 
-    const polar = (event: PointerEvent) => {
-        const area = svg.current!.getBoundingClientRect(), dx = event.clientX - area.left - frame.current!.cx, dy = event.clientY - area.top - frame.current!.cy;
-        return { reach: Math.max(Math.hypot(dx, dy), 1), angle: (Math.atan2(dy, dx) * 180) / Math.PI };
+    const pointer = (event: PointerEvent): Spot => {
+        const area = svg.current!.getBoundingClientRect();
+        return [event.clientX - area.left, event.clientY - area.top];
     };
-    const set = (next: Transform) => { const { area, aspect } = layout(active!); onChange(clampTransform(area, aspect, next)); };
-    const grip = (mode: Pull["mode"]) => ({
+    const grip = (corner?: number) => ({
         onPointerEnter() { sharedRef.current.overHandle = true; },
         onPointerLeave() { sharedRef.current.overHandle = !!pull.current; },
         onPointerDown(event: PointerEvent<SVGGElement>) {
             if (event.button || !active) return;
-            event.preventDefault();
             event.stopPropagation();
             event.currentTarget.setPointerCapture(event.pointerId);
-            pull.current = { mode, from: active.transform, ...polar(event) };
+            const { centre, at } = frame.current!;
+            pull.current = { corner, from: active.transform, start: pointer(event), centre, opposite: at[((corner ?? 0) + 2) % 4], gesture: `pull ${++gestures}` };
         },
         onPointerMove(event: PointerEvent) {
             const held = pull.current;
             if (!held || !active) return;
-            const now = polar(event);
-            if (held.mode === "scale") return set({ ...held.from, s: (held.from.s * now.reach) / held.reach });
-            const r = held.from.r + now.angle - held.angle;
-            set({ ...held.from, r: Math.abs(((r + 540) % 360) - 180) < 3 ? 0 : r }); // clicks upright
+            const { area, aspect } = layout(active), { from, start } = held, [x, y] = pointer(event);
+            const set = (next: Transform) => onChange(active.id, clampTransform(area, aspect, next), held.gesture);
+            if (held.corner === undefined) {
+                const angle = ([px, py]: Spot) => (Math.atan2(py - held.centre[1], px - held.centre[0]) * 180) / Math.PI;
+                const r = from.r + angle([x, y]) - angle(start), snap = event.shiftKey ? 15 : 90, near = Math.round(r / snap) * snap;
+                return set({ ...from, r: event.shiftKey || Math.abs(r - near) < 3 ? near : r }); // clicks upright and level
+            }
+            // The opposite corner stays where it is; with Alt, the middle does.
+            const fixed = event.altKey ? held.centre : held.opposite, along = [start[0] - fixed[0], start[1] - fixed[1]];
+            const wanted = ((x - fixed[0]) * along[0] + (y - fixed[1]) * along[1]) / (along[0] ** 2 + along[1] ** 2 || 1);
+            const s = clampTransform(area, aspect, { ...from, s: from.s * Math.max(wanted, 0) }).s, grown = event.altKey ? 0 : s / from.s - 1;
+            const { w, h } = artworkBox(area, aspect, from), turn = (from.r * Math.PI) / 180;
+            const dx = (CORNERS[held.corner][0] * w * grown) / 2, dy = (CORNERS[held.corner][1] * h * grown) / 2;
+            set({ ...from, s, x: from.x + (dx * Math.cos(turn) - dy * Math.sin(turn)) / area.w, y: from.y + (dx * Math.sin(turn) + dy * Math.cos(turn)) / area.h });
         },
         onLostPointerCapture() { pull.current = null; sharedRef.current.overHandle = false; },
     });
-    const keyboard = (event: KeyboardEvent) => {
-        if (!active) return;
-        const t = active.transform, step = event.shiftKey ? 0.05 : 0.01, angle = event.shiftKey ? 15 : 1;
-        const changes: Record<string, Partial<Transform>> = {
-            ArrowLeft: { x: t.x - step }, ArrowRight: { x: t.x + step }, ArrowUp: { y: t.y - step }, ArrowDown: { y: t.y + step },
-            "+": { s: t.s * 1.05 }, "=": { s: t.s * 1.05 }, "-": { s: t.s / 1.05 }, "[": { r: t.r - angle }, "]": { r: t.r + angle },
-        };
-        const change = changes[event.key];
-        if (!change) return;
-        event.preventDefault();
-        set({ ...t, ...change });
-    };
 
     return (
-        <svg ref={svg} className="pointer-events-none absolute inset-0 size-full mix-blend-difference select-none">
-            <g data-part="all" style={{ display: "none" }} tabIndex={active ? 0 : -1} role="img" aria-label={active?.name} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown + - [ ]" onKeyDown={keyboard}
-                className="outline-none transition-opacity focus-visible:opacity-100 [&:focus-visible>path]:[stroke-width:3.5] [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100">
-                <path data-part="box" fill="none" stroke="#fff" strokeWidth={1.5} />
-                <line data-part="stem" stroke="#fff" strokeWidth={1.5} />
+        <svg ref={svg} className="pointer-events-none absolute inset-0 size-full select-none">
+            <g data-part="all" style={{ display: "none" }} className="fill-white stroke-[#2f8bff] stroke-2">
+                <path data-part="guide" className="fill-none stroke-[#ff2e7e] stroke-1" />
+                <path data-part="box" className="fill-none" />
+                <line data-part="stem" />
                 {/* Large transparent circles give touch-sized handles. */}
-                <g data-part="knob" className="pointer-events-auto cursor-grab touch-none" {...grip("rotate")}>
-                    <circle r={22} fill="transparent" /><circle r={6} fill="#fff" />
+                <g data-part="knob" className="pointer-events-auto cursor-grab touch-none active:cursor-grabbing" {...grip()}>
+                    <circle className={`${GRIP} stroke-none`} /><circle r={6} />
                 </g>
-                <g data-part="corner" className="pointer-events-auto cursor-nwse-resize touch-none" {...grip("scale")}>
-                    <circle r={22} fill="transparent" /><rect x={-6} y={-6} width={12} height={12} fill="#fff" />
-                </g>
+                {CORNERS.map(([x, y], i) => (
+                    <g key={i} data-part={`corner${i}`} className={`pointer-events-auto touch-none ${x === y ? "cursor-nwse-resize" : "cursor-nesw-resize"}`} {...grip(i)}>
+                        <circle className={`${GRIP} stroke-none`} /><rect x={-5} y={-5} width={10} height={10} rx={2} />
+                    </g>
+                ))}
             </g>
         </svg>
     );
@@ -432,16 +460,16 @@ function Handles({ frame, active, onChange, sharedRef }: Pick<StageProps, "activ
 export default function TeeScene({ side, onSide, awake, seen, label, ref, ...tee }: StageProps & { awake: boolean; /** On screen: nothing moves unseen. */ seen: boolean }) {
     const { t } = useMarket();
     const frame: Frame = useRef(null);
-    const sharedRef: Shared = useRef({ overPrint: false, overHandle: false, rest() {} });
+    const sharedRef: Shared = useRef({ overPrint: false, overHandle: false, guide: false, rest() {} });
     const [moving, setMoving] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
     return (
         <>
             <Canvas frameloop={moving && seen ? "always" : "demand"} shadows="percentage" dpr={[1, 2]} camera={{ fov: FOV, near: 0.1, far: 10 }} role="img" aria-label={label}
-                gl={{ antialias: true, alpha: true, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1.12 }} className="cursor-grab mask-x-from-96% mask-t-from-95% touch-pan-y! active:cursor-grabbing [&_*]:touch-pan-y!">
+                onPointerMissed={() => tee.onSelect()} gl={{ antialias: true, alpha: true, toneMapping: THREE.NeutralToneMapping, toneMappingExposure: 1.12 }} className="cursor-grab mask-x-from-96% mask-t-from-95% touch-pan-y! active:cursor-grabbing [&_*]:touch-pan-y!">
                 <Studio side={side} onSide={onSide} awake={awake} sharedRef={sharedRef} ref={ref} />
                 <Suspense><Tee {...tee} frame={frame} sharedRef={sharedRef} moving={moving && seen} /></Suspense>
             </Canvas>
-            <Handles frame={frame} active={tee.active?.side === side ? tee.active : undefined} onChange={tee.onChange} sharedRef={sharedRef} />
+            <Handles frame={frame} active={tee.active} onChange={tee.onChange} sharedRef={sharedRef} />
             <button type="button" onClick={() => setMoving(!moving)} aria-label={t(moving ? "Dừng chuyển động" : "Cho áo đung đưa")} title={t(moving ? "Dừng chuyển động" : "Cho áo đung đưa")}
                 className="absolute bottom-0 left-0 grid size-11 cursor-pointer place-items-center text-white/70 hover:text-white focus-visible:outline-2 focus-visible:outline-white">
                 {moving ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}

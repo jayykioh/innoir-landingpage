@@ -10,7 +10,7 @@ import { ArrowUpRight, ChevronLeft, ChevronRight, Pointer } from "lucide-react";
 import { products } from "@/data/collections";
 import { outfits } from "@/data/outfits";
 import { Price, useMarket } from "@/components/Market";
-import { knitRelief, makeCloth, ribRelief, trail, type Cloth } from "@/components/service/customizer/cloth";
+import { knitRelief, makeCloth, PANELS, ribRelief, trail, type Cloth } from "@/components/service/customizer/cloth";
 import { cutOf, paintPanel } from "@/components/service/customizer/tee";
 import { garments, type Side } from "@/data/printing";
 import { standOf, TEX, uvOf } from "@/lib/printing/pattern";
@@ -107,7 +107,7 @@ function photoPanel(photo: HTMLImageElement, side: Side, match?: string) {
     ctx.resetTransform();
     if (black) ctx.globalCompositeOperation = "lighten";
     ctx.drawImage(print, 0, 0);
-    paintPanel(sleeve, shirt, "sleeve");
+    paintPanel(sleeve, shirt, "left"); // both are plain
     return { hex, panel, sleeve };
 }
 
@@ -319,12 +319,13 @@ export default function WallLight() {
             const [front, back] = await Promise.all([image(outfit.topImage), backImage ? image(backImage).catch(() => null) : null]);
             if (disposed) return;
             const { hex, panel, sleeve } = photoPanel(front, "front");
-            const maps = { front: painted(panel), back: back && painted(photoPanel(back, "back", hex).panel), sleeve: painted(sleeve), collar: null };
+            const arm = painted(sleeve);
+            const maps = { front: painted(panel), back: back && painted(photoPanel(back, "back", hex).panel), left: arm, right: arm, collar: null };
             const inside = keep(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.BackSide, color: new THREE.Color(hex).multiplyScalar(EXPOSURE), toneMapped: false }));
             const tee = new THREE.Group();
             tee.scale.setScalar(SCALE);
             tee.position.y = TEE_TOP - (CUT.long / 200) * SCALE;
-            for (const name of ["front", "back", "sleeve", "collar"] as const) {
+            for (const name of PANELS) {
                 const geometry = cloths[i % SWAYS].cloth.geometry[name], collar = name === "collar";
                 const outside = new THREE.Mesh(geometry, keep(new THREE.MeshLambertMaterial({
                     vertexColors: true, // no shine at all: under this lamp it would turn black cloth grey
